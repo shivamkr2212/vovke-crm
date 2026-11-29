@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -19,6 +19,7 @@ import Typography from '@mui/material/Typography';
 
 import { Iconify } from '@/src/components/iconify/iconify';
 import { DialogButton, DialogIconButton } from '@/src/components/ui/dialog-button';
+import { MediaUploadForm } from '@/src/sections/media/upload-form';
 import type { AdminFood } from '@/src/lib/types';
 
 import { deleteFood, retireFood, saveFood, type FoodActionState } from './food-actions';
@@ -54,6 +55,59 @@ const DIETS = [
   { value: 'eggetarian', label: 'Eggetarian' },
   { value: 'non_vegetarian', label: 'Non-vegetarian' },
 ];
+
+/**
+ * A food's photograph: drawn the way the app draws it (a circle), uploaded
+ * from here under the food rule — square, at least 300 × 300, a wrong shape
+ * cropped square on the way — or an address pasted in.
+ *
+ * Controlled, so an upload can fill it; still posted as `imageUrl`. Empty is
+ * fine: the emoji stands in, which is a perfectly good label for a boiled egg.
+ */
+function FoodPhotoField({ initial, emoji, disabled }: { initial: string; emoji: string; disabled: boolean }) {
+  const [url, setUrl] = useState(initial);
+  return (
+    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'flex-start' } }}>
+      <Box
+        sx={{
+          width: 72,
+          height: 72,
+          borderRadius: '50%',
+          overflow: 'hidden',
+          bgcolor: 'background.neutral',
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: 32,
+        }}
+      >
+        {url ? <Box component="img" src={url} alt="" sx={{ width: 1, height: 1, objectFit: 'cover' }} /> : emoji}
+      </Box>
+      <Stack spacing={1.25} sx={{ flex: 1, minWidth: 0 }}>
+        <TextField
+          name="imageUrl"
+          label="Photo"
+          size="small"
+          fullWidth
+          value={url}
+          onChange={event => setUrl(event.target.value)}
+          disabled={disabled}
+          placeholder="Upload one below, or paste an https address"
+          helperText="Shown in a circle in the app. Left empty the emoji stands in."
+        />
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
+          <MediaUploadForm defaultKind="food" folder="foods" label="Upload a photo" onUploaded={setUrl} />
+          {url && (
+            <Button size="small" color="inherit" onClick={() => setUrl('')} disabled={disabled} sx={{ mt: 0.75 }}>
+              Remove photo
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+    </Stack>
+  );
+}
 
 export function FoodForm({ food }: { food?: AdminFood }) {
   const [state, action, pending] = useActionState<FoodActionState, FormData>(saveFood, {});
@@ -95,15 +149,7 @@ export function FoodForm({ food }: { food?: AdminFood }) {
         </Grid>
 
         <Grid size={12}>
-          <TextField
-            name="imageUrl"
-            label="Photo URL"
-            size="small"
-            fullWidth
-            defaultValue={food?.imageUrl ?? ''}
-            disabled={pending}
-            helperText="Upload it under Images and paste the URL here. Left empty the emoji stands in, which is a perfectly good label for a boiled egg."
-          />
+          <FoodPhotoField initial={food?.imageUrl ?? ''} emoji={food?.emoji ?? '🍽️'} disabled={pending} />
         </Grid>
 
         <Grid size={12}>

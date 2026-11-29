@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { startTransition, useActionState, useState, type FormEvent } from 'react';
 
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -40,8 +40,18 @@ export function ImportFoodsForm() {
 
   const report = state.report;
 
+  // Passed as the form's `action`, React 19 empties the form once the action
+  // settles — the chosen file with it — so "Import it" after "Check the
+  // sheet" found no file and the browser refused the press. Dispatched by
+  // hand, the form keeps the file for the second press.
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+    startTransition(() => action(data));
+  };
+
   return (
-    <Stack component="form" action={action} spacing={2} sx={{ pt: 1 }}>
+    <Stack component="form" onSubmit={submit} spacing={2} sx={{ pt: 1 }}>
       {state.ok && (
         <Alert severity={report?.dryRun ? 'info' : 'success'} variant="outlined">
           {state.ok}

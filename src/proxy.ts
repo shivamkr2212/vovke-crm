@@ -28,6 +28,16 @@ const ALLOWED_METHODS = new Set([
 const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 const MAX_API_BODY_BYTES = 1_000_000 // 1 MB (Content-Length check)
+/**
+ * The image library's upload route takes one picture as its body (RULES
+ * R18): up to the API's 5 MB, with room for nothing else. It goes through
+ * this server because the page's `connect-src 'self'` would refuse a PUT
+ * straight to the bucket — and a folder of five hundred photos is five
+ * hundred calls, so it gets a bucket of its own in the limiter rather than
+ * the hundred a minute every other route shares.
+ */
+const UPLOAD_PATH = '/api/media/upload'
+const MAX_UPLOAD_BODY_BYTES = 5 * 1024 * 1024 + 64 * 1024
 const MAX_URL_LENGTH = 2048
 
 // Common scanner / exploit probe paths
@@ -56,6 +66,7 @@ const LIMITS = {
   api: 100, // per IP per minute
   sensitive: 10, // login, otp, reset...
   page: 300,
+  upload: 600, // one picture per call, a few at a time (UPLOAD_PATH)
 } as const
 
 const SENSITIVE_PREFIXES = ['/api/auth', '/api/login', '/api/otp', '/api/password']
@@ -121,9 +132,11 @@ function rateLimit(ip: string, pathname: string, method: string) {
   const signingIn = method === 'POST' && pathname.startsWith('/auth/')
   const bucket = signingIn || SENSITIVE_PREFIXES.some((p) => pathname.startsWith(p))
     ? 'sensitive'
-    : pathname.startsWith('/api')
-      ? 'api'
-      : 'page'
+    : pathname === UPLOAD_PATH
+      ? 'upload'
+      : pathname.startsWith('/api')
+        ? 'api'
+        : 'page'
   return checkLimit(`${bucket}:${ip}`, LIMITS[bucket])
 }
 
@@ -313,13 +326,25 @@ export async function proxy(request: NextRequest) {
   if (isApi && STATE_CHANGING.has(method)) {
     // 7a. Body size limit (Content-Length based; handler me bhi limit lagao)
     const len = Number(request.headers.get('content-length') ?? 0)
-    if (Number.isFinite(len) && len > MAX_API_BODY_BYTES) {
+    const most = pathname === UPLOAD_PATH ? MAX_UPLOAD_BODY_BYTES : MAX_API_BODY_BYTES
+    if (Number.isFinite(len) && len > most) {
       return reject(413, 'Payload too large', requestId)
     }
 
     // 7b. CSRF defense: cross-origin state-changing request ko origin allowlist se check karo
     if (origin) {
-      const sameOrigin = origin === request.nextUrl.origin
+      // The host decides, not the whole origin: behind a proxy that does not
+      // pass `x-forwarded-proto`, this server sees itself as http:// while
+      // the browser says https://, and every upload (the first POST a page
+      // here makes to /api) was refused as cross-origin. A page on another
+      // site cannot send this host as its Origin, so the host is enough.
+      let originHost = ''
+      try {
+        originHost = new URL(origin).host.toLowerCase()
+      } catch {
+        originHost = ''
+      }
+      const sameOrigin = origin === request.nextUrl.origin || (originHost !== '' && originHost === host)
       if (!sameOrigin && !ALLOWED_ORIGINS.includes(origin)) {
         return reject(403, 'Cross-origin request blocked', requestId)
       }

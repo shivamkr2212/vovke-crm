@@ -37,6 +37,8 @@ export type ImportActionState = {
     created: number;
     updated: number;
     duplicates: number;
+    /** Rows with no image column given the photos named after their ID. */
+    imagesById: number;
     failed: { line: number | null; title: string; reason: string }[];
   };
 };
@@ -62,8 +64,8 @@ const COLUMNS = {
   subcategory: ['subcategory', 'sub category', 'sub shelf', 'type', 'subtype'],
   paymentMode: ['payment mode', 'pay with', 'payment', 'buy with', 'pay by'],
   emoji: ['emoji', 'icon'],
-  imageUrl: ['image', 'image url', 'photo', 'thumbnail', 'main image'],
-  images: ['images', 'gallery', 'image urls', 'more images', 'other images'],
+  imageUrl: ['image', 'image url', 'photo', 'thumbnail', 'main image', 'main photo', 'cover', 'image name', 'image file'],
+  images: ['images', 'gallery', 'image urls', 'more images', 'other images', 'photos', 'more photos', 'image names'],
   badge: ['badge', 'tag line', 'flag'],
   ribbon: ['ribbon', 'ribbon text', 'strip'],
   isDeal: ['deal', 'is deal', 'on deal', 'offer'],
@@ -289,6 +291,7 @@ export async function importProducts(
         created: 0,
         updated: 0,
         duplicates: 0,
+        imagesById: 0,
         failed,
       },
     };
@@ -297,6 +300,7 @@ export async function importProducts(
   let created = 0;
   let updated = 0;
   let duplicates = 0;
+  let imagesById = 0;
   for (let at = 0; at < rows.length; at += BATCH) {
     const slice = rows.slice(at, at + BATCH);
     const result = await adminWrite<ItemImportResult>('POST', '/admin/shop/items/import', { rows: slice, dryRun });
@@ -310,6 +314,7 @@ export async function importProducts(
     created += result.data.created;
     updated += result.data.updated;
     duplicates += result.data.duplicates;
+    imagesById += result.data.imagesById ?? 0;
     failed.push(...result.data.failed);
   }
 
@@ -327,11 +332,14 @@ export async function importProducts(
     created,
     updated,
     duplicates,
+    imagesById,
     failed,
   };
   const summary = `${number(created)} new, ${number(updated)} corrected${
     duplicates > 0 ? `, ${number(duplicates)} repeated row(s) folded together` : ''
-  }${failed.length > 0 ? `, ${number(failed.length)} line(s) skipped` : ''}`;
+  }${imagesById > 0 ? `, ${number(imagesById)} given the photos named after their ID` : ''}${
+    failed.length > 0 ? `, ${number(failed.length)} line(s) skipped` : ''
+  }`;
 
   return dryRun
     ? { ok: `${file.name} reads as ${summary}. Nothing is written yet — press Import to write it.`, report }

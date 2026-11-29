@@ -93,7 +93,7 @@ export const navData: NavGroupData[] = [
         path: paths.dashboard.media,
         permission: 'media.view',
         icon: <Iconify icon="solar:gallery-bold-duotone" />,
-        caption: 'Upload once, name them in a sheet',
+        caption: 'Folders of photos, matched by name',
       },
       {
         title: 'Categories',

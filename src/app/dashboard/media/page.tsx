@@ -2,7 +2,8 @@ import { Suspense } from 'react';
 
 import { PageHeader, PageSkeleton } from '@/src/components/ui';
 import { DashboardContent } from '@/src/layout/dashboard/main';
-import { readString, type SearchParams } from '@/src/lib/search-params';
+import { readEnum, readNumber, readString, type SearchParams } from '@/src/lib/search-params';
+import { MediaUploadsProvider } from '@/src/sections/media/uploads';
 import { MediaLibrary } from '@/src/sections/media/view';
 
 export const metadata = { title: 'Images · Vokve Admin' };
@@ -14,11 +15,17 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
     <DashboardContent maxWidth="xl">
       <PageHeader
         title="Images"
-        subtitle="Upload a picture once, then put it on a product by hand or name it in a spreadsheet's images column."
+        subtitle="Keep product photos in folders, upload a whole folder at once, and let a spreadsheet find each one by its name."
       />
-      <Suspense fallback={<PageSkeleton />}>
-        <Loader search={searchParams} />
-      </Suspense>
+      {/*
+        The upload queue sits above the Suspense boundary: moving to another
+        folder while a batch is going up re-renders the library, not the queue.
+      */}
+      <MediaUploadsProvider>
+        <Suspense fallback={<PageSkeleton />}>
+          <Loader search={searchParams} />
+        </Suspense>
+      </MediaUploadsProvider>
     </DashboardContent>
   );
 }
@@ -27,8 +34,12 @@ async function Loader({ search }: { search: Promise<SearchParams> }) {
   const query = await search;
   return (
     <MediaLibrary
-      kind={readString(query, 'kind') || undefined}
-      q={readString(query, 'q') || undefined}
+      folder={readString(query, 'folder')}
+      q={readString(query, 'q')}
+      kind={readString(query, 'kind')}
+      sort={readEnum(query, 'sort', ['newest', 'name'] as const, 'newest')}
+      offset={readNumber(query, 'offset', 0, 0, 100_000)}
+      duplicates={readString(query, 'duplicates') === 'true'}
     />
   );
 }

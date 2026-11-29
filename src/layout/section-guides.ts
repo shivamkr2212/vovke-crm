@@ -496,6 +496,7 @@ export const sectionGuides: SectionGuide[] = [
       'Retiring and deleting are not the same thing. Retiring is reversible; deleting is refused outright for anything an order holds.',
       'A price change applies from now on. Orders already placed keep the price they were placed at.',
       'An import matches products by slug — the ID column, or one made from the name — so the same sheet twice corrects the same products. Press “Check the sheet” first: it says what would change, line by line, and writes nothing.',
+      'Pictures come from Images, by name: the images column names them (any folder, no case, the .jpg may be left off), and a row with no images column gets the ones named after its ID — travel-bottle.jpg, travel-bottle-2.jpg. A product that already has photos keeps them when its row leaves the column blank.',
       'Prices in a sheet are rupees. The shelf named in a row has to exist already, or the row is refused with the shelves that do.',
     ],
   },
@@ -517,6 +518,34 @@ export const sectionGuides: SectionGuide[] = [
       'Deleting is refused for anything an order holds, and the refusal says to retire it instead. Where it is allowed, it takes the stock row, basket lines, saves and reviews with it.',
       'Photos are URLs, one per line. There is no upload here to post a file to.',
       'The per-product tables are capped at twenty rows each: they answer a question about the product, and the whole lists live on Orders and Reviews.',
+    ],
+  },
+  {
+    pattern: '/dashboard/media',
+    group: 'Shop',
+    title: 'Images',
+    question: 'Where are the product photos, and how does a spreadsheet find them?',
+    what:
+      'Every picture the shop, foods, diet plans and pop-ups can show, kept in folders and stored in the S3 bucket. Each picture has a name — the one it had on the computer — and that name is what a spreadsheet matches. Names are unique across the whole library, whichever folder a picture is in.',
+    how: [
+      'Make a folder (shoes, diwali-2026), open it, and upload — single images, or a whole folder from the computer with its folders inside. Dragging onto the page works for both.',
+      'Name each picture the way the sheet will say it, or after the product ID: travel-bottle.jpg is the cover, travel-bottle-2.jpg, travel-bottle-3.jpg the rest of the gallery.',
+      'Then import the products under Catalogue. The images column is matched by name (no case, the .jpg may be left off); a row with no images column gets the pictures named after its ID.',
+      'Select pictures to copy their names for the sheet, move them to another folder, or delete them. Open one to rename it, move it, or replace its picture.',
+    ],
+    writes: [
+      'Upload images or a whole folder',
+      'Make or remove an empty folder',
+      'Rename, move or replace a picture',
+      'Delete pictures',
+    ],
+    careful: [
+      'A name the library already holds is asked about before anything uploads: skip it (the default), or replace the picture behind it. Two files with one name in the same upload are refused — the second one says which it clashes with.',
+      'Replacing keeps the name and folder, and moves every product and pop-up showing the old picture to the new one. An order keeps the picture it was placed with.',
+      'Renaming changes what a sheet must say, not the link: products already showing a picture keep showing it.',
+      'A picture still shown on a product, food, diet plan or pop-up cannot be deleted — it is kept and named. Deleting removes it from the bucket for good.',
+      'Product and food photos have to be square: products at least 600 × 600 (1080 × 1080 best), foods at least 300 × 300 (800 × 800 best). The app crops everything else — shelves cut the top and bottom, the product page the sides, foods are circles. A picture of the wrong shape is offered a fix before it goes (white edges, or a centre crop); one too small is refused; a very large one is made smaller on the way.',
+      'JPEG, PNG or WebP. Three go up at a time; leaving the page mid-upload stops the rest.',
     ],
   },
   {

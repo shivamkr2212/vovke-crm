@@ -1555,6 +1555,8 @@ export interface ItemImportResult {
   updated: number;
   /** Rows the sheet named twice; the last one wins. */
   duplicates: number;
+  /** Rows with no image column given the photos named after their ID. */
+  imagesById?: number;
   failed: { line: number | null; title: string; reason: string }[];
   ids: string[];
 }
@@ -2901,10 +2903,57 @@ export interface MediaAsset {
   url: string;
   /** What it was called when it was chosen — what a sheet matches on. */
   filename: string;
+  /**
+   * The name as a sheet is matched against it — no case, no extension
+   * (`bottle-750`). Unique in the library; null only on an older image that
+   * shares its name with another and wants renaming.
+   */
+  nameKey?: string | null;
+  /** The library folder it is filed in (`shoes/running`); '' is the top. */
+  folder?: string;
   kind: string;
   contentType: string;
   bytes: number;
+  /** Pixels, read when it was uploaded; null on older images. */
+  width?: number | null;
+  height?: number | null;
+  uploadedBy?: string | null;
   uploadedAt: string | null;
+  updatedAt?: string | null;
+}
+
+/** One folder of the image library, with what is filed directly in it. */
+export interface MediaFolder {
+  path: string;
+  name: string;
+  parent: string;
+  count: number;
+  bytes: number;
+}
+
+/** `GET /admin/media/folders`: the library's tree and totals. */
+export interface MediaTree {
+  folders: MediaFolder[];
+  /** Images at the top of the library, in no folder. */
+  top: { count: number; bytes: number };
+  total: { count: number; bytes: number };
+  /** Older images that share their name with another. */
+  duplicates: number;
+  storage: {
+    configured: boolean;
+    bucket: string | null;
+    region: string | null;
+    maxBytes: number;
+    types: string[];
+  };
+}
+
+/** A page of the library, `GET /admin/media`. */
+export interface MediaPage {
+  total: number;
+  limit: number;
+  offset: number;
+  data: MediaAsset[];
 }
 
 /** Where the browser may put one file, and what it must send as its type. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { startTransition, useActionState, useState, type FormEvent } from 'react';
 
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
@@ -40,8 +40,18 @@ export function ImportProductsForm() {
 
   const report = state.report;
 
+  // Passed as the form's `action`, React 19 empties the form once the action
+  // settles — the chosen file with it — so "Import it" after "Check the
+  // sheet" found no file and the browser refused the press. Dispatched by
+  // hand, the form keeps the file for the second press.
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+    startTransition(() => action(data));
+  };
+
   return (
-    <Stack component="form" action={action} spacing={2} sx={{ pt: 1 }}>
+    <Stack component="form" onSubmit={submit} spacing={2} sx={{ pt: 1 }}>
       {state.ok && (
         <Alert severity={report?.dryRun ? 'info' : 'success'} variant="outlined">
           {state.ok}
@@ -62,12 +72,19 @@ export function ImportProductsForm() {
       </Typography>
 
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        The <b>images</b> column takes <b>filenames</b>, not pictures — <code>bottle-750.jpg</code>, separated by
-        commas for a gallery. Upload them once under <b>Images</b> and the importer matches the column against what is
-        there, ignoring case. A full <code>https://…</code> URL works too, for photos already hosted somewhere. A name
-        that matches nothing <b>stops that row</b> rather than writing the product without its picture, and the dry run
-        tells you which name before anything is saved. Do not paste images into the sheet itself: a spreadsheet anchors
-        a picture to a position rather than to a row, so they drift the moment anybody sorts.
+        The <b>images</b> column takes <b>names</b>, not pictures — <code>bottle-750.jpg</code>, separated by commas
+        for a gallery. Upload the pictures under <b>Images</b> first, into any folder: the importer finds each name in
+        the whole library, ignoring case, and the <code>.jpg</code> may be left off. A full <code>https://…</code> URL
+        works too. A name that matches nothing <b>stops that row</b> rather than writing the product without its
+        picture, and the check says which name before anything is saved.
+      </Typography>
+
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        <b>No images column?</b> Then each product gets the pictures named after its <b>ID</b> — the ID column, or the
+        one made from the name: <code>travel-bottle.jpg</code> is the cover, <code>travel-bottle-2.jpg</code>,{' '}
+        <code>travel-bottle-3.jpg</code>… the rest of the gallery. A product that already has photos keeps them. Do not
+        paste images into the sheet itself: a spreadsheet anchors a picture to a position rather than to a row, so they
+        drift the moment anybody sorts.
       </Typography>
 
       <Link
@@ -136,6 +153,11 @@ export function ImportProductsForm() {
             {report.duplicates > 0 && (
               <Label color="warning" variant="soft">
                 {report.duplicates} repeated
+              </Label>
+            )}
+            {report.imagesById > 0 && (
+              <Label color="info" variant="soft">
+                {report.imagesById} photos by ID
               </Label>
             )}
             {report.failed.length > 0 && (

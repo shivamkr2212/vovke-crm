@@ -1,192 +1,153 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
-import LinearProgress from '@mui/material/LinearProgress';
-import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
 import { Iconify } from '@/src/components/iconify/iconify';
+import type { MediaAsset } from '@/src/lib/types';
 
-import { confirmUpload, signUpload } from './actions';
-
-/** What the bucket accepts, and what the picker therefore offers. */
-const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX_BYTES = 5 * 1024 * 1024;
-
-export const KINDS = [
-  { value: 'shop', label: 'Shop product' },
-  { value: 'food', label: 'Food' },
-  { value: 'plan', label: 'Diet plan' },
-  { value: 'promo', label: 'Pop-up / ad' },
-];
-
-interface Done {
-  filename: string;
-  url?: string;
-  error?: string;
-}
+import { Bar } from './bar';
+import { IMAGE_SPECS, IMAGE_TYPES } from './names';
+import { FIX_NOTE, prepareImage, sendFixed } from './send';
 
 /**
- * Puts files in the bucket, one signed URL at a time.
+ * One picture into the library from somewhere other than the Images page —
+ * a pop-up's editor — and handed straight back as a URL.
  *
- * Three steps per file and the middle one does not come through here: the
- * API signs a key, the browser puts the bytes straight to S3, and the API
- * is then told to go and look. That shape is not an optimisation — the API
- * runs where a request body over four and a half megabytes is refused, and
- * a four megabyte photo base64'd into one is past that before any code
- * runs. It also means a failed upload leaves nothing behind but an object
- * nobody has a row for.
- *
- * Files are done one after another rather than all at once. A folder of two
- * hundred product photos fired in parallel is two hundred open sockets and
- * a browser that stops painting; in series it is slower to finish and the
- * operator can watch it happen, which is what they actually want.
+ * The same door as the library's own uploads (`/api/media/upload`), so the
+ * same rules: JPEG, PNG or WebP, 5 MB, and a name the library does not hold
+ * yet. A name it does hold is not a dead end here: the image already called
+ * that is offered instead, since it is usually the very picture meant.
  */
 export function MediaUploadForm({
   onUploaded,
   defaultKind = 'shop',
-  fixedKind = false,
-  multiple = true,
+  folder,
+  label = 'Upload a picture',
 }: {
   onUploaded?: (url: string) => void;
-  /** The shelf it starts on. */
+  /** The shelf it goes on — `promo` for a pop-up's picture, `food` for a food's. */
   defaultKind?: string;
-  /** No shelf picker — the caller knows what these are for (a pop-up's picture). */
+  /** The library folder it is filed in; pop-ups default to `pop-ups`. */
+  folder?: string;
+  /** What the button says. */
+  label?: string;
+  /** Kept for callers; the picker always takes one file. */
   fixedKind?: boolean;
   multiple?: boolean;
 }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [kind, setKind] = useState(defaultKind);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [done, setDone] = useState<Done[]>([]);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [existing, setExisting] = useState<MediaAsset | null>(null);
+  const [done, setDone] = useState<string | null>(null);
 
-  const upload = useCallback(
-    async (file: File): Promise<Done> => {
-      if (!TYPES.includes(file.type)) {
-        return { filename: file.name, error: 'Not a JPEG, PNG or WebP.' };
-      }
-      if (file.size > MAX_BYTES) {
-        return {
-          filename: file.name,
-          error: `${Math.round(file.size / 1024 / 1024)} MB — the most is ${MAX_BYTES / 1024 / 1024} MB.`,
-        };
-      }
+  const choose = async (file: File | undefined) => {
+    if (input.current) input.current.value = '';
+    if (!file) return;
+    setError(null);
+    setExisting(null);
+    setDone(null);
+    // The kind's size rule, as on the Images page: a wrong shape is fixed the
+    // kind's own way and said so; too small is refused before it travels.
+    const ready = await prepareImage(file, defaultKind);
+    if (!ready.ok) {
+      setError(ready.problem);
+      return;
+    }
 
-      const signed = await signUpload(kind, file.type, file.name);
-      if (!signed.upload) return { filename: file.name, error: signed.error ?? 'Could not start.' };
+    setProgress(0);
+    const answer = await sendFixed(
+      ready.file,
+      {
+        kind: defaultKind,
+        filename: ready.filename,
+        folder: folder ?? (defaultKind === 'promo' ? 'pop-ups' : ''),
+        contentType: ready.contentType,
+        fix: ready.fix,
+      },
+      { onProgress: share => setProgress(Math.round(share * 100)) },
+    );
+    setProgress(null);
 
-      const put = await fetch(signed.upload.uploadUrl, {
-        method: 'PUT',
-        // Exactly what was signed. Anything else and S3 refuses it, which is
-        // the one refusal that cannot be talked out of.
-        headers: { 'content-type': signed.upload.contentType },
-        body: file,
-      }).catch(() => null);
-
-      if (!put?.ok) {
-        return {
-          filename: file.name,
-          error: put
-            ? `The bucket refused it (${put.status}).`
-            : 'The bucket could not be reached — check its CORS rules allow PUT from this panel.',
-        };
-      }
-
-      const saved = await confirmUpload(signed.upload.key, kind, file.name);
-      return saved.asset
-        ? { filename: file.name, url: saved.asset.url }
-        : { filename: file.name, error: saved.error ?? 'Uploaded, but not recorded.' };
-    },
-    [kind],
-  );
-
-  const choose = useCallback(
-    async (files: FileList | null) => {
-      if (!files || files.length === 0) return;
-      setDone([]);
-      const results: Done[] = [];
-      for (const file of Array.from(files)) {
-        setBusy(file.name);
-        // Sequential on purpose — see the note above.
-        // eslint-disable-next-line no-await-in-loop
-        const result = await upload(file);
-        results.push(result);
-        setDone([...results]);
-        if (result.url) onUploaded?.(result.url);
-      }
-      setBusy(null);
-      if (input.current) input.current.value = '';
+    if (answer.ok) {
+      setDone(`${answer.asset.filename} uploaded and chosen${ready.fix ? ` — ${FIX_NOTE[ready.fix].toLowerCase()}` : ''}.`);
+      onUploaded?.(answer.asset.url);
       router.refresh();
-    },
-    [upload, onUploaded, router],
-  );
-
-  const failed = done.filter(row => row.error);
+      return;
+    }
+    setError(answer.error);
+    if (answer.existing) setExisting(answer.existing);
+  };
 
   return (
-    <Stack spacing={2}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
-        {!fixedKind && (
-          <TextField
-            select
-            label="These are for"
-            size="small"
-            value={kind}
-            onChange={event => setKind(event.target.value)}
-            disabled={Boolean(busy)}
-            sx={{ minWidth: 200 }}
-            helperText="Only narrows the picker later"
-          >
-            {KINDS.map(option => (
-              <MenuItem key={option.value} value={option.value}>
-                {option.label}
-              </MenuItem>
-            ))}
-          </TextField>
-        )}
-
+    <Stack spacing={1.5}>
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
         <Button
           variant="contained"
-          component="label"
-          disabled={Boolean(busy)}
+          disabled={progress !== null}
+          onClick={() => input.current?.click()}
           startIcon={<Iconify icon="solar:upload-bold-duotone" width={18} />}
         >
-          {multiple ? 'Choose images' : 'Upload a picture'}
-          <input
-            ref={input}
-            hidden
-            multiple={multiple}
-            type="file"
-            accept={TYPES.join(',')}
-            onChange={event => choose(event.target.files)}
-          />
+          {label}
         </Button>
+        <input
+          ref={input}
+          hidden
+          type="file"
+          accept={IMAGE_TYPES.join(',')}
+          onChange={event => void choose(event.target.files?.[0])}
+        />
+        {done && (
+          <Typography variant="caption" sx={{ color: 'success.main' }}>
+            {done}
+          </Typography>
+        )}
       </Stack>
 
-      {busy && (
+      {IMAGE_SPECS[defaultKind] && (
+        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+          {IMAGE_SPECS[defaultKind]!.hint}
+        </Typography>
+      )}
+
+      {progress !== null && (
         <Stack spacing={0.5}>
           <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-            Uploading {busy}…
+            {progress >= 100 ? 'Saving…' : `Uploading… ${progress}%`}
           </Typography>
-          <LinearProgress />
+          <Bar value={progress} busy={progress >= 100} />
         </Stack>
       )}
 
-      {done.length > 0 && !busy && (
-        <Alert severity={failed.length > 0 ? 'warning' : 'success'} variant="outlined">
-          {done.length - failed.length} of {done.length} uploaded.
-          {failed.map(row => (
-            <Typography key={row.filename} variant="caption" sx={{ display: 'block' }}>
-              {row.filename}: {row.error}
-            </Typography>
-          ))}
+      {error && (
+        <Alert
+          severity={existing ? 'info' : 'error'}
+          variant="outlined"
+          action={
+            existing ? (
+              <Button
+                size="small"
+                color="inherit"
+                onClick={() => {
+                  onUploaded?.(existing.url);
+                  setDone(`${existing.filename} chosen.`);
+                  setError(null);
+                  setExisting(null);
+                }}
+              >
+                Use that one
+              </Button>
+            ) : undefined
+          }
+        >
+          {error}
         </Alert>
       )}
     </Stack>
