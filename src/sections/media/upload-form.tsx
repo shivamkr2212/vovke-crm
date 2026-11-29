@@ -23,6 +23,7 @@ export const KINDS = [
   { value: 'shop', label: 'Shop product' },
   { value: 'food', label: 'Food' },
   { value: 'plan', label: 'Diet plan' },
+  { value: 'promo', label: 'Pop-up / ad' },
 ];
 
 interface Done {
@@ -47,10 +48,22 @@ interface Done {
  * a browser that stops painting; in series it is slower to finish and the
  * operator can watch it happen, which is what they actually want.
  */
-export function MediaUploadForm({ onUploaded }: { onUploaded?: (url: string) => void }) {
+export function MediaUploadForm({
+  onUploaded,
+  defaultKind = 'shop',
+  fixedKind = false,
+  multiple = true,
+}: {
+  onUploaded?: (url: string) => void;
+  /** The shelf it starts on. */
+  defaultKind?: string;
+  /** No shelf picker — the caller knows what these are for (a pop-up's picture). */
+  fixedKind?: boolean;
+  multiple?: boolean;
+}) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [kind, setKind] = useState('shop');
+  const [kind, setKind] = useState(defaultKind);
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<Done[]>([]);
 
@@ -120,22 +133,24 @@ export function MediaUploadForm({ onUploaded }: { onUploaded?: (url: string) => 
   return (
     <Stack spacing={2}>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
-        <TextField
-          select
-          label="These are for"
-          size="small"
-          value={kind}
-          onChange={event => setKind(event.target.value)}
-          disabled={Boolean(busy)}
-          sx={{ minWidth: 200 }}
-          helperText="Only narrows the picker later"
-        >
-          {KINDS.map(option => (
-            <MenuItem key={option.value} value={option.value}>
-              {option.label}
-            </MenuItem>
-          ))}
-        </TextField>
+        {!fixedKind && (
+          <TextField
+            select
+            label="These are for"
+            size="small"
+            value={kind}
+            onChange={event => setKind(event.target.value)}
+            disabled={Boolean(busy)}
+            sx={{ minWidth: 200 }}
+            helperText="Only narrows the picker later"
+          >
+            {KINDS.map(option => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
 
         <Button
           variant="contained"
@@ -143,11 +158,11 @@ export function MediaUploadForm({ onUploaded }: { onUploaded?: (url: string) => 
           disabled={Boolean(busy)}
           startIcon={<Iconify icon="solar:upload-bold-duotone" width={18} />}
         >
-          Choose images
+          {multiple ? 'Choose images' : 'Upload a picture'}
           <input
             ref={input}
             hidden
-            multiple
+            multiple={multiple}
             type="file"
             accept={TYPES.join(',')}
             onChange={event => choose(event.target.files)}

@@ -253,6 +253,60 @@ export interface TrailSummary {
   byDay: { date: string; events: number; screens: number }[];
 }
 
+// ─── GET /admin/activity, /admin/activity/summary, /admin/activity/members ─
+
+/** Local days, inclusive, in the zone the panel reads in. */
+export interface FleetTrailWindow {
+  from: string;
+  to: string;
+  days: number;
+  timezone: string;
+}
+
+/** Who a fleet trail row belongs to — enough to recognise them. */
+export interface TrailMember {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  deleted: boolean;
+}
+
+export interface FleetTrailSummary {
+  window: FleetTrailWindow;
+  filter: { screen: string | null; name: string | null; platform: Platform | null };
+  events: number;
+  screenViews: number;
+  members: number;
+  sessions: number;
+  byDay: { date: string; members: number; events: number }[];
+  /** The whole window's screens and events, whatever is picked — the pickers. */
+  screens: { screen: string; views: number; members: number }[];
+  actions: { name: string; count: number; members: number }[];
+}
+
+export interface FleetTrailMemberRow {
+  member: TrailMember;
+  events: number;
+  screenViews: number;
+  visits: number;
+  firstAt: string | null;
+  lastAt: string | null;
+}
+
+export interface FleetTrailEvent {
+  id: string;
+  member: TrailMember;
+  name: string;
+  screen: string | null;
+  at: string;
+  receivedAt: string;
+  sessionId: string | null;
+  props: Record<string, unknown> | null;
+  platform: Platform | null;
+  appVersion: string | null;
+}
+
 // ─── GET /admin/users/:id/permissions ──────────────────────────────────────
 
 export interface PermissionStatus {
@@ -2951,6 +3005,96 @@ export interface CampaignRow {
   createdBy: string | null;
   updatedAt: string | null;
   last30Days: MessageFigures;
+  /** How it reaches them (RULES M13); a row from before channels is push only. */
+  channels: { push: boolean; email: boolean; banner: boolean };
+  email: { subject: string | null; ctaLabel: string | null; ctaUrl: string | null };
+  banner: { placement: CampaignPlacement; ctaLabel: string; accent: CampaignAccent; emoji: string; days: number };
+  couponCode: string | null;
+  frequency: { kind: CampaignFrequency; days: number | null };
+}
+
+export type CampaignPlacement = 'home' | 'shop' | 'nutrition';
+export type CampaignAccent = 'brand' | 'primary' | 'success' | 'gold';
+export type CampaignFrequency = 'every_run' | 'once' | 'cooldown';
+
+/** The behaviour half of a segment (RULES M13). */
+export interface CampaignBehaviour {
+  days?: number;
+  topArea?: string;
+  area?: string;
+  areaMinMinutes?: number;
+  areaMinOpens?: number;
+  screen?: string;
+  screenMinOpens?: number;
+  did?: string;
+  didNot?: string;
+}
+
+export interface AppArea {
+  key: string;
+  label: string;
+  screens: string[];
+}
+
+/** `GET /admin/campaigns`: every campaign, and what the builder offers. */
+export interface CampaignsData {
+  campaigns: CampaignRow[];
+  timezone: string;
+  automationsOn: boolean;
+  maxPerDay: number;
+  emailConfigured: boolean;
+  options: {
+    links: string[];
+    variables: string[];
+    placements: CampaignPlacement[];
+    accents: CampaignAccent[];
+    frequencies: CampaignFrequency[];
+    areas: AppArea[];
+    coupons: { code: string; title: string }[];
+  };
+}
+
+export interface CampaignResults {
+  id: string;
+  days: number;
+  reached: number;
+  deliveries: number;
+  push: { written: number; pushed: number; read: number; capped: number; switchedOff: number };
+  email: { sent: number; noConsent: number; capped: number; failed: number; notConfigured: number };
+  banner: { given: number; shown: number; tapped: number; dismissed: number };
+  after: { orderedWithin7Days: number; usedCoupon: number };
+  byDay: { date: string; members: number }[];
+  recent: {
+    id: string;
+    member: { id: string; name: string; email: string | null };
+    at: string;
+    push: string | null;
+    pushed: boolean;
+    email: string | null;
+    banner: { until: string | null; shownAt: string | null; tappedAt: string | null; dismissedAt: string | null };
+  }[];
+}
+
+/** `GET /admin/campaigns/:id`. */
+export interface CampaignDetail extends CampaignsData {
+  campaign: CampaignRow;
+  results: CampaignResults;
+}
+
+/** `POST /admin/campaigns/audience`. */
+export interface AudiencePreview {
+  matched: number;
+  overflow: boolean;
+  ceiling: number;
+  reach: { push: number; email: number; banner: number };
+  sample: { id: string; name: string; email: string | null }[];
+}
+
+/** `GET /admin/activity/areas`: where members spend their time. */
+export interface AreaFigures {
+  days: number;
+  members: number;
+  areas: { key: string; label: string; screens: string[]; topOf: number; members: number; minutes: number; opens: number }[];
 }
 
 export interface Automations {
@@ -3001,4 +3145,153 @@ export interface MaintenanceFlag {
   enabled: boolean;
   startedAt: string | null;
   endsAt: string | null;
+}
+
+// ─── App-open pop-ups (RULES M14) ──────────────────────────────────────────
+
+export type PopupLayout = 'image' | 'card' | 'fullscreen';
+export type PopupState = 'live' | 'scheduled' | 'ended' | 'off' | 'spent';
+export type PopupMode = 'single' | 'carousel' | 'rotate';
+
+export interface PopupAudience {
+  who: 'everyone' | 'new' | 'existing';
+  joinedDays: number | null;
+  platform: 'android' | 'ios' | null;
+  minVersion: string | null;
+  maxVersion: string | null;
+  tier: string | null;
+  behaviour: CampaignBehaviour | null;
+  testersOnly: boolean;
+}
+
+export interface PopupFrequency {
+  kind: 'every_open' | 'once' | 'daily' | 'cooldown';
+  hours: number | null;
+  maxViews: number | null;
+  stopAfterTap: boolean;
+}
+
+export interface PopupDisplay {
+  delaySeconds: number;
+  closeAfterSeconds: number;
+  backdropCloses: boolean;
+  allowNeverAgain: boolean;
+}
+
+export interface PopupCounters {
+  views: number;
+  members: number;
+  taps: number;
+  closes: number;
+  never: number;
+}
+
+/** One pop-up as the panel reads it, every default filled in. */
+export interface PopupRow {
+  id: string;
+  name: string;
+  enabled: boolean;
+  priority: number;
+  layout: PopupLayout;
+  imageUrl: string | null;
+  aspect: string;
+  title: string | null;
+  message: string | null;
+  ctaLabel: string | null;
+  dismissLabel: string | null;
+  accent: string;
+  emoji: string | null;
+  sponsor: { on: boolean; name: string | null };
+  link: string | null;
+  couponCode: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  weekdays: number[];
+  hours: { from: number; to: number } | null;
+  audience: PopupAudience;
+  frequency: PopupFrequency;
+  display: PopupDisplay;
+  maxImpressions: number | null;
+  counters: PopupCounters;
+  state: PopupState;
+  ctr: number | null;
+  createdBy: string | null;
+  updatedBy: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+  last7Days?: { views: number; taps: number };
+}
+
+export interface PopupSettings {
+  enabled: boolean;
+  mode: PopupMode;
+  maxPerOpen: number;
+  autoAdvanceSeconds: number;
+  minMinutesBetween: number;
+  resumeAfterMinutes: number;
+  newMemberQuietHours: number;
+}
+
+export interface PopupOptions {
+  layouts: PopupLayout[];
+  aspects: string[];
+  accents: string[];
+  frequencies: PopupFrequency['kind'][];
+  modes: PopupMode[];
+  links: string[];
+  variables: string[];
+  areas: { key: string; label: string }[];
+  coupons: { code: string; title: string }[];
+  storageConfigured: boolean;
+}
+
+/** `GET /admin/popups`. */
+export interface PopupsData {
+  settings: PopupSettings;
+  timezone: string;
+  /** Live now on the app's clock in show order, and what a member with no history would get on their next open. */
+  lineUp: { live: string[]; firstOpen: string[] };
+  last7Days: { views: number; taps: number };
+  popups: PopupRow[];
+  options: PopupOptions;
+}
+
+/** `GET /admin/popups/:id`. */
+export interface PopupDetail {
+  popup: PopupRow;
+  settings: PopupSettings;
+  timezone: string;
+  options: PopupOptions;
+  results: {
+    days: number;
+    window: PopupCounters;
+    ctr: number | null;
+    byDay: { date: string; views: number; taps: number }[];
+    after: { tapped: number; orderedWithin7Days: number; usedCoupon: number };
+    recent: {
+      member: { id: string; name: string; email: string | null };
+      views: number;
+      lastShownAt: string | null;
+      taps: number;
+      neverAt: string | null;
+    }[];
+  };
+}
+
+export interface PopupCheck {
+  key: string;
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+/** `GET /admin/popups/:id/explain`. */
+export interface PopupExplain {
+  member: { id: string; name: string; email: string | null; platform: string | null; appVersion: string | null; zone: string; localTime: string };
+  test: { until: string } | null;
+  seen: { views: number; lastShownAt: string | null; taps: number; neverAt: string | null } | null;
+  overall: PopupCheck[];
+  checks: PopupCheck[];
+  wouldShow: boolean;
+  note: string;
 }

@@ -29,6 +29,12 @@ export async function AnalyticsView({ days }: { days: number }) {
 
   const { window, members, installs, engagement, activity, economy, integrity } = overview;
   const newMembers = delta(members.new, members.newPrevious);
+  // The pages behind the tiles read at most 90 days; the window is passed on where they take one.
+  const days90 = String(Math.min(days, 90));
+  const trail = (filter: Record<string, string> = {}) => ({
+    pathname: paths.dashboard.activity,
+    query: { days: days90, ...filter },
+  });
 
   // Shown steps against verified steps, which is the gap a member feels as
   // "I walked 10,000 and got paid for 6,000" (RULES A20).
@@ -62,6 +68,7 @@ export async function AnalyticsView({ days }: { days: number }) {
             deltaDirection={newMembers.direction}
             hint={`${number(members.new)} new in ${window.days}d`}
             trend={members.signupsByDay.map(day => Number(day.members ?? 0))}
+            href={{ pathname: paths.dashboard.users.root }}
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
@@ -70,6 +77,7 @@ export async function AnalyticsView({ days }: { days: number }) {
             value={compact(engagement.dau)}
             icon="solar:pulse-bold-duotone"
             hint={`${compact(engagement.wau)} this week · ${compact(engagement.mau)} this month`}
+            href={{ pathname: paths.dashboard.users.root, query: { active: '1', sort: 'seen' } }}
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
@@ -78,6 +86,7 @@ export async function AnalyticsView({ days }: { days: number }) {
             value={percent(activity.verifiedShare)}
             icon="solar:verified-check-bold-duotone"
             hint="Sweatcoin's published figure is about 65%"
+            href={{ pathname: paths.dashboard.economy, query: { days: days90 } }}
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
@@ -86,6 +95,7 @@ export async function AnalyticsView({ days }: { days: number }) {
             value={rupees(economy.orders.revenue, true)}
             icon="solar:wallet-bold-duotone"
             hint={`${number(economy.orders.count)} orders · ${rupees(economy.orders.aov, true)} average`}
+            href={{ pathname: paths.dashboard.orders }}
           />
         </Grid>
 
@@ -95,6 +105,7 @@ export async function AnalyticsView({ days }: { days: number }) {
             value={compact(installs.signedIn)}
             icon="solar:smartphone-2-bold-duotone"
             hint={`of ${number(installs.active)} active · steps only count while signed in`}
+            href={{ pathname: paths.dashboard.diagnose, query: { days: days90 } }}
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
@@ -103,6 +114,7 @@ export async function AnalyticsView({ days }: { days: number }) {
             value={compact(activity.steps)}
             icon="solar:walking-bold-duotone"
             hint={`${compact(activity.avgStepsPerMemberDay)} per member-day · ${number(activity.days)} days scored`}
+            href={{ pathname: paths.dashboard.leaderboard }}
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
@@ -111,6 +123,7 @@ export async function AnalyticsView({ days }: { days: number }) {
             value={coins(economy.coins.earned)}
             icon="solar:dollar-minimalistic-bold-duotone"
             hint={`${coins(economy.coins.balance)} held in balances · ${coins(economy.coins.held)} in escrow`}
+            href={{ pathname: paths.dashboard.economy, query: { days: days90 } }}
           />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
@@ -120,6 +133,7 @@ export async function AnalyticsView({ days }: { days: number }) {
             icon="solar:shield-warning-bold-duotone"
             hint={`${number(integrity.open)} still open · ${number(integrity.members)} accounts`}
             goodDirection="down"
+            href={{ pathname: paths.dashboard.fraud.root, query: { status: 'any', days: String(days) } }}
           />
         </Grid>
       </Grid>
@@ -131,6 +145,11 @@ export async function AnalyticsView({ days }: { days: number }) {
             title="New members a day"
             subtitle={`${number(members.new)} in this window, against ${number(members.newPrevious)} in the one before`}
             note="Sign-ups, by the day the account was created."
+            action={
+              <TextLink href={{ pathname: paths.dashboard.users.root, query: { joined: String(days) } }} variant="caption">
+                See who →
+              </TextLink>
+            }
           >
             <ColumnChart
               data={members.signupsByDay}
@@ -145,6 +164,11 @@ export async function AnalyticsView({ days }: { days: number }) {
             title="Members the trail saw"
             subtitle={`${number(engagement.trailMembers)} accounts · ${number(engagement.sessions)} visits · ${number(engagement.events)} events`}
             note="From the event trail, which an account can switch off (RULES P7) — the active counts in the tiles above come from the device heartbeat instead, which every account writes."
+            action={
+              <TextLink href={trail()} variant="caption">
+                Open the trail →
+              </TextLink>
+            }
           >
             <TimeSeries
               data={engagement.byDay}
@@ -225,24 +249,42 @@ export async function AnalyticsView({ days }: { days: number }) {
       {/* ── Where they go, and what they do ──────────────────────────── */}
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 4 }}>
-          <Panel title="Screens they open" note="Screen views in the window, most-visited first.">
+          <Panel
+            title="Screens they open"
+            note="Screen views in the window, most-visited first. Pick one to see which members opened it."
+            action={
+              <TextLink href={trail({ name: 'screen_view' })} variant="caption">
+                All screens →
+              </TextLink>
+            }
+          >
             <RankedBars
               items={engagement.topScreens.slice(0, 8).map(screen => ({
                 label: screen.screen,
                 value: screen.views,
                 hint: `${number(screen.members)} members`,
+                href: trail({ screen: screen.screen, name: 'screen_view' }),
               }))}
               emptyText="No screen view has been reported."
             />
           </Panel>
         </Grid>
         <Grid size={{ xs: 12, md: 4 }}>
-          <Panel title="What they do there" note="Every event that is not a screen view.">
+          <Panel
+            title="What they do there"
+            note="Every event that is not a screen view. Pick one to see which members did it."
+            action={
+              <TextLink href={trail()} variant="caption">
+                All events →
+              </TextLink>
+            }
+          >
             <RankedBars
               items={engagement.topActions.slice(0, 8).map(action => ({
                 label: humanise(action.name),
                 value: action.count,
                 hint: `${number(action.members)} members`,
+                href: trail({ name: action.name }),
               }))}
               emptyText="No action has been reported."
             />
@@ -336,7 +378,15 @@ export async function AnalyticsView({ days }: { days: number }) {
       </Grid>
 
       {/* ── Who just arrived ─────────────────────────────────────────── */}
-      <Panel title="Newest accounts" dense>
+      <Panel
+        title="Newest accounts"
+        action={
+          <TextLink href={{ pathname: paths.dashboard.users.root }} variant="caption">
+            All members →
+          </TextLink>
+        }
+        dense
+      >
         {'error' in signups ? (
           <Box sx={{ px: 3, pb: 2 }}>
             <ApiErrorNotice error={signups.error} what="The arrivals strip" />

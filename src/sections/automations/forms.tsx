@@ -18,15 +18,12 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 
 import { Iconify } from '@/src/components/iconify/iconify';
-import type { AutomationRow, AutomationTemplate, Automations, CampaignRow } from '@/src/lib/types';
+import type { AutomationRow, AutomationTemplate, Automations } from '@/src/lib/types';
 
 import {
-  deleteCampaign,
   resetAutomation,
   saveAutomation,
   saveAutomationSettings,
-  saveCampaign,
-  toggleCampaign,
   tryAutomation,
   type AutomationActionState,
 } from './actions';
@@ -42,7 +39,7 @@ function Said({ state }: { state: AutomationActionState }) {
   );
 }
 
-function WeekdayPicker({ value, disabled }: { value: number[]; disabled?: boolean }) {
+export function WeekdayPicker({ value, disabled }: { value: number[]; disabled?: boolean }) {
   return (
     <Stack direction="row" sx={{ flexWrap: 'wrap' }}>
       {WEEKDAYS.map((label, index) => (
@@ -56,7 +53,7 @@ function WeekdayPicker({ value, disabled }: { value: number[]; disabled?: boolea
   );
 }
 
-function HourPicker({ value, disabled, helperText }: { value: number; disabled?: boolean; helperText?: string }) {
+export function HourPicker({ value, disabled, helperText }: { value: number; disabled?: boolean; helperText?: string }) {
   return (
     <TextField
       select
@@ -400,208 +397,6 @@ export function TryAutomationForm({ automationKey }: { automationKey: string }) 
           </Typography>
         </Box>
       )}
-    </Stack>
-  );
-}
-
-// ─── Scheduled messages ────────────────────────────────────────────────────
-
-const CATEGORY_HELP: Record<string, string> = {
-  motivation: 'Motivation — the Tips & Motivation switch can silence it',
-  information: 'Information — the Tips & Motivation switch can silence it',
-  update: 'Update — the Announcements switch can silence it',
-  offer: 'Offer — the Offers & Promotions switch can silence it',
-};
-
-export function CampaignForm({
-  campaign,
-  links,
-  variables,
-}: {
-  campaign?: CampaignRow;
-  links: string[];
-  variables: string[];
-}) {
-  const [state, action, pending] = useActionState<AutomationActionState, FormData>(saveCampaign, {});
-  const [open, setOpen] = useState(!campaign);
-  const [kind, setKind] = useState<'once' | 'daily' | 'weekly'>(campaign?.schedule.kind ?? 'daily');
-  const segment = campaign?.segment ?? {};
-
-  return (
-    <Stack spacing={2}>
-      {campaign && (
-        <Button
-          size="small"
-          color="inherit"
-          onClick={() => setOpen(value => !value)}
-          startIcon={<Iconify icon={open ? 'eva:chevron-up-fill' : 'eva:edit-2-outline'} />}
-          sx={{ alignSelf: 'flex-start' }}
-        >
-          {open ? 'Close' : 'Edit it'}
-        </Button>
-      )}
-      <Collapse in={open} unmountOnExit>
-        <Stack component="form" action={action} spacing={2}>
-          <Said state={state} />
-          {campaign && <input type="hidden" name="id" value={campaign.id} />}
-          <input type="hidden" name="enabled" value="off" />
-
-          <Grid container spacing={2}>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField name="name" label="Name (only you see it)" size="small" fullWidth required defaultValue={campaign?.name ?? ''} disabled={pending} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextField select name="category" label="Kind" size="small" fullWidth defaultValue={campaign?.category ?? 'motivation'} disabled={pending}>
-                {Object.entries(CATEGORY_HELP).map(([value, label]) => (
-                  <MenuItem key={value} value={value}>
-                    {label}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 5 }}>
-              <TextField name="title" label="Title" size="small" fullWidth required defaultValue={campaign?.title ?? ''} disabled={pending} slotProps={{ htmlInput: { maxLength: 120 } }} />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 7 }}>
-              <TextField
-                name="message"
-                label="Message"
-                size="small"
-                fullWidth
-                required
-                multiline
-                defaultValue={campaign?.message ?? ''}
-                disabled={pending}
-                slotProps={{ htmlInput: { maxLength: 500 } }}
-                helperText={`Can use ${variables.map(name => `{${name}}`).join(', ')}; [text in brackets] is left out when a value inside is empty.`}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <TextField
-                name="link"
-                label="Opens (optional)"
-                size="small"
-                fullWidth
-                defaultValue={campaign?.link ?? ''}
-                disabled={pending}
-                helperText={`One of ${links.join(', ')}`}
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <TextField
-                select
-                name="kind"
-                label="When"
-                size="small"
-                fullWidth
-                value={kind}
-                onChange={event => setKind(event.target.value as 'once' | 'daily' | 'weekly')}
-                disabled={pending}
-              >
-                <MenuItem value="once">Once, on a date</MenuItem>
-                <MenuItem value="daily">Every day</MenuItem>
-                <MenuItem value="weekly">On chosen weekdays</MenuItem>
-              </TextField>
-            </Grid>
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <HourPicker value={campaign?.schedule.hour ?? 10} disabled={pending} />
-            </Grid>
-            {kind === 'once' && (
-              <Grid size={{ xs: 12, sm: 4 }}>
-                <TextField
-                  name="date"
-                  label="Date (the member's own)"
-                  type="date"
-                  size="small"
-                  fullWidth
-                  defaultValue={campaign?.schedule.date ?? ''}
-                  disabled={pending}
-                  slotProps={{ inputLabel: { shrink: true } }}
-                />
-              </Grid>
-            )}
-            {kind === 'weekly' && (
-              <Grid size={12}>
-                <WeekdayPicker value={campaign?.schedule.weekdays ?? [0]} disabled={pending} />
-              </Grid>
-            )}
-            {kind !== 'once' && (
-              <>
-                <Grid size={{ xs: 6, sm: 4 }}>
-                  <TextField name="startsOn" label="From (optional)" type="date" size="small" fullWidth defaultValue={campaign?.startsOn ?? ''} disabled={pending} slotProps={{ inputLabel: { shrink: true } }} />
-                </Grid>
-                <Grid size={{ xs: 6, sm: 4 }}>
-                  <TextField name="endsOn" label="Until (optional)" type="date" size="small" fullWidth defaultValue={campaign?.endsOn ?? ''} disabled={pending} slotProps={{ inputLabel: { shrink: true } }} />
-                </Grid>
-              </>
-            )}
-
-            <Grid size={12}>
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                Who — the same filters as Messages; empty is everybody
-              </Typography>
-            </Grid>
-            <Grid size={{ xs: 6, sm: 3 }}>
-              <TextField select name="tier" label="Trust tier" size="small" fullWidth defaultValue={String(segment.tier ?? '')} disabled={pending}>
-                <MenuItem value="">Any</MenuItem>
-                {['trusted', 'normal', 'watch', 'restricted', 'banned'].map(tier => (
-                  <MenuItem key={tier} value={tier}>
-                    {tier}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Grid>
-            <Grid size={{ xs: 6, sm: 3 }}>
-              <TextField select name="platform" label="Platform" size="small" fullWidth defaultValue={String(segment.platform ?? '')} disabled={pending}>
-                <MenuItem value="">Any phone</MenuItem>
-                <MenuItem value="android">Android</MenuItem>
-                <MenuItem value="ios">iOS</MenuItem>
-              </TextField>
-            </Grid>
-            <Grid size={{ xs: 6, sm: 3 }}>
-              <TextField name="seenWithinDays" label="Seen within days" type="number" size="small" fullWidth defaultValue={segment.seenWithinDays ?? ''} disabled={pending} />
-            </Grid>
-            <Grid size={{ xs: 6, sm: 3 }}>
-              <TextField name="notSeenForDays" label="Quiet for days" type="number" size="small" fullWidth defaultValue={segment.notSeenForDays ?? ''} disabled={pending} />
-            </Grid>
-            <Grid size={12}>
-              <TextField name="note" label="Why (for the log)" size="small" fullWidth disabled={pending} />
-            </Grid>
-          </Grid>
-
-          <Stack direction="row" spacing={2} sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-            <FormControlLabel control={<Switch name="pushableOnly" defaultChecked={Boolean(segment.pushableOnly)} disabled={pending} />} label="Only phones that can show a push" />
-            <FormControlLabel control={<Switch name="enabled" defaultChecked={campaign?.enabled ?? true} disabled={pending} color="success" />} label="On" />
-            <Button type="submit" variant="contained" loading={pending}>
-              {campaign ? 'Save it' : 'Schedule it'}
-            </Button>
-          </Stack>
-        </Stack>
-      </Collapse>
-    </Stack>
-  );
-}
-
-export function CampaignQuickEdit({ campaign }: { campaign: CampaignRow }) {
-  const [toggleState, toggleAction, togglePending] = useActionState<AutomationActionState, FormData>(toggleCampaign, {});
-  const [deleteState, deleteAction, deletePending] = useActionState<AutomationActionState, FormData>(deleteCampaign, {});
-  return (
-    <Stack spacing={1} sx={{ minWidth: 220 }}>
-      <Said state={toggleState} />
-      <Said state={deleteState} />
-      <Stack component="form" action={toggleAction}>
-        <input type="hidden" name="campaign" value={JSON.stringify(campaign)} />
-        <Button type="submit" size="small" variant="outlined" color={campaign.enabled ? 'warning' : 'success'} loading={togglePending}>
-          {campaign.enabled ? 'Turn off' : 'Turn on'}
-        </Button>
-      </Stack>
-      <Stack component="form" action={deleteAction} direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-        <input type="hidden" name="id" value={campaign.id} />
-        <TextField name="confirm" label="Type delete" size="small" disabled={deletePending} sx={{ flex: 1 }} />
-        <Button type="submit" size="small" color="error" variant="outlined" loading={deletePending}>
-          Delete
-        </Button>
-      </Stack>
     </Stack>
   );
 }

@@ -3,15 +3,14 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 
 import { Label } from '@/src/components/label';
-import { DataTable, Kv, Mono, Panel, Stat } from '@/src/components/ui';
+import { DataTable, Kv, LinkButton, Mono, Panel, RowLink, Stat } from '@/src/components/ui';
+import { paths } from '@/src/layout/paths';
 import { adminGet } from '@/src/lib/api';
 import { ago, number } from '@/src/lib/format';
 import type { AutomationRow, Automations, CampaignRow, MessageFigures } from '@/src/lib/types';
 
 import {
   AutomationForm,
-  CampaignForm,
-  CampaignQuickEdit,
   ResetAutomationForm,
   SettingsForm,
   TryAutomationForm,
@@ -222,23 +221,25 @@ export async function AutomationsView() {
       ))}
 
       <Panel
-        title="Schedule a message"
-        subtitle="Written whole, sent at each member's own hour to a segment"
-        note="Use this for anything with no reason but the date — a festival, a new feature, a weekly reminder. It shares the daily cap with the automations, so a member already told enough today is not told this too."
+        title={`${number(data.campaigns.length)} scheduled message${data.campaigns.length === 1 ? '' : 's'} — now on Campaigns`}
+        subtitle="Written whole, sent at each member's own hour — and now to an audience picked by what they do in the app, by notification, email or banner"
+        note="Scheduled messages and campaigns are the same thing, so they are written and read in one place. They share the daily cap and the master switch above with the automations."
+        action={
+          <LinkButton href={paths.dashboard.campaigns.root} variant="contained" size="small">
+            Open Campaigns
+          </LinkButton>
+        }
+        dense
       >
-        <CampaignForm links={data.links} variables={data.campaignVariables} />
-      </Panel>
-
-      <Panel title={`${number(data.campaigns.length)} scheduled message${data.campaigns.length === 1 ? '' : 's'}`} dense>
         <DataTable
-          columns={[{ label: 'Message' }, { label: 'When and who', width: 260 }, { label: 'Change it', width: 240 }]}
+          columns={[{ label: 'Message' }, { label: 'When and who', width: 260 }]}
           rows={data.campaigns.map(campaign => ({
             key: campaign.id,
             tone: campaign.state === 'scheduled' ? 'default' : 'danger',
             cells: [
               <Stack key="message" spacing={0.5} sx={{ maxWidth: 560 }}>
                 <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 0.5 }}>
-                  <Typography variant="subtitle2">{campaign.name}</Typography>
+                  <RowLink href={paths.dashboard.campaigns.detail(campaign.id)}>{campaign.name}</RowLink>
                   <Label color={CATEGORY_COLOR[campaign.category] ?? 'default'} variant="soft">
                     {campaign.category}
                   </Label>
@@ -253,7 +254,6 @@ export async function AutomationsView() {
                   {figures(campaign.last30Days, 30)}
                   {campaign.lastRunAt ? ` · last ran ${ago(campaign.lastRunAt)}` : ''}
                 </Typography>
-                <CampaignForm campaign={campaign} links={data.links} variables={data.campaignVariables} />
               </Stack>,
               <Stack key="when" spacing={0.5}>
                 <Typography variant="body2">{scheduleOf(campaign)}</Typography>
@@ -262,7 +262,6 @@ export async function AutomationsView() {
                 </Typography>
                 {campaign.link && <Mono>opens {campaign.link}</Mono>}
               </Stack>,
-              <CampaignQuickEdit key="edit" campaign={campaign} />,
             ],
           }))}
           empty="Nothing scheduled yet."
@@ -277,7 +276,7 @@ export async function AutomationsView() {
             { label: 'Too much', value: 'The cap counts automated and scheduled messages in the member’s own day. A goal reached and a saved reward now affordable do not count and are never held back.' },
             { label: 'Switched off', value: 'Motivation and information obey Tips & Motivation, updates Announcements, offers Offers & Promotions, saved rewards Coins & Rewards. Off means no feed row either.' },
             { label: 'Quiet hours', value: 'Check-ins only worth their moment are skipped inside the member’s quiet hours; the rest wait until the hours end.' },
-            { label: 'Where a tap goes', value: 'Each message can open a screen (home, steps, wallet, shop, wishlist, update) or a product (product:<id>). An app too old to know one opens the topic’s screen instead.' },
+            { label: 'Where a tap goes', value: `Each message can open a screen (${data.links.filter(link => !link.startsWith('product')).join(', ')}) or a product (product:<id>). An app too old to know one opens the topic’s screen instead.` },
           ]}
         />
       </Panel>

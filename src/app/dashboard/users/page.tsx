@@ -35,7 +35,10 @@ async function Loader({ search }: { search: Promise<SearchParams> }) {
           ['', 'activity', 'coins', 'challenges', 'orders', 'offers', 'announcements', 'referrals', 'health'] as const,
           '',
         ),
-        sort: readEnum(params, 'sort', ['newest', 'oldest', 'name', 'trust'] as const, 'newest'),
+        active: readEnum(params, 'active', ['', '1', '7', '30'] as const, ''),
+        // A number rather than a list: the dashboard links here with its own window (7, 14, 30, 90).
+        joined: String(readNumber(params, 'joined', 0, 0, 365) || ''),
+        sort: readEnum(params, 'sort', ['newest', 'oldest', 'name', 'trust', 'seen'] as const, 'newest'),
       }}
     />
   );

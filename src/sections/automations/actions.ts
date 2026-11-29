@@ -3,10 +3,11 @@
 import { revalidatePath } from 'next/cache';
 
 import { adminWrite } from '@/src/lib/api';
-import type { AutomationPreview, AutomationRow, CampaignRow } from '@/src/lib/types';
+import type { AutomationPreview, AutomationRow } from '@/src/lib/types';
 
 /**
- * The automated messages and the scheduled ones (RULES M11).
+ * The automated messages (RULES M11). Scheduled messages are written on
+ * the Campaigns page now (`sections/campaigns/actions.ts`).
  *
  * Every write here changes what the server sends on its own, every day, to
  * everybody it applies to — so each one goes through the API's own checks
@@ -112,88 +113,4 @@ export async function tryAutomation(_previous: AutomationActionState, form: Form
     };
   }
   return { preview };
-}
-
-function campaignBody(form: FormData) {
-  const segment: Record<string, unknown> = {};
-  for (const key of ['tier', 'platform'] as const) {
-    const value = text(form, key);
-    if (value) segment[key] = value;
-  }
-  for (const key of ['seenWithinDays', 'notSeenForDays'] as const) {
-    const value = text(form, key);
-    if (value) segment[key] = Number(value);
-  }
-  if (toggle(form, 'pushableOnly')) segment.pushableOnly = true;
-  const kind = text(form, 'kind') as 'once' | 'daily' | 'weekly';
-  return {
-    name: text(form, 'name'),
-    category: text(form, 'category'),
-    title: text(form, 'title'),
-    message: text(form, 'message'),
-    link: text(form, 'link') || null,
-    segment,
-    schedule: {
-      kind,
-      hour: Number(text(form, 'hour') || 0),
-      ...(kind === 'once' ? { date: text(form, 'date') || null } : {}),
-      ...(kind === 'weekly' ? { weekdays: form.getAll('weekday').map(value => Number(value)) } : {}),
-    },
-    startsOn: text(form, 'startsOn') || null,
-    endsOn: text(form, 'endsOn') || null,
-    enabled: toggle(form, 'enabled'),
-    note: text(form, 'note') || undefined,
-  };
-}
-
-/** Writes a scheduled message, new or existing. */
-export async function saveCampaign(_previous: AutomationActionState, form: FormData): Promise<AutomationActionState> {
-  const id = text(form, 'id');
-  const body = campaignBody(form);
-  if (!body.name || !body.title || !body.message) return { error: 'A name, a title and a message, all three.' };
-  const result = id
-    ? await adminWrite<CampaignRow>('PUT', `/admin/campaigns/${encodeURIComponent(id)}`, body)
-    : await adminWrite<CampaignRow>('POST', '/admin/campaigns', body);
-  if (!result.ok) return { error: result.error };
-  changed();
-  const saved = result.data;
-  return { ok: `${saved.name}: ${saved.state === 'scheduled' ? 'scheduled' : saved.state}.` };
-}
-
-/** On or off, without retyping it: the rest of the message goes back exactly as it is. */
-export async function toggleCampaign(_previous: AutomationActionState, form: FormData): Promise<AutomationActionState> {
-  const campaign = json<CampaignRow>(form, 'campaign');
-  if (!campaign) return { error: 'Reload the page and try again.' };
-  const result = await adminWrite<CampaignRow>('PUT', `/admin/campaigns/${encodeURIComponent(campaign.id)}`, {
-    name: campaign.name,
-    category: campaign.category,
-    title: campaign.title,
-    message: campaign.message,
-    link: campaign.link,
-    segment: campaign.segment,
-    schedule: {
-      kind: campaign.schedule.kind,
-      hour: campaign.schedule.hour,
-      ...(campaign.schedule.kind === 'once' ? { date: campaign.schedule.date } : {}),
-      ...(campaign.schedule.kind === 'weekly' ? { weekdays: campaign.schedule.weekdays } : {}),
-    },
-    startsOn: campaign.startsOn,
-    endsOn: campaign.endsOn,
-    enabled: !campaign.enabled,
-  });
-  if (!result.ok) return { error: result.error };
-  changed();
-  return { ok: result.data.enabled ? 'On.' : 'Off — nothing more goes out.' };
-}
-
-/** Deletes the schedule. What it already sent stays where it is. */
-export async function deleteCampaign(_previous: AutomationActionState, form: FormData): Promise<AutomationActionState> {
-  const id = text(form, 'id');
-  if (text(form, 'confirm') !== 'delete') return { error: 'Type delete to confirm.' };
-  const result = await adminWrite<{ deleted: true }>('DELETE', `/admin/campaigns/${encodeURIComponent(id)}`, {
-    note: text(form, 'note') || undefined,
-  });
-  if (!result.ok) return { error: result.error };
-  changed();
-  return { ok: 'Deleted.' };
 }

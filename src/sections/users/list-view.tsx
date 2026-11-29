@@ -29,7 +29,32 @@ export type UsersListQuery = {
   status: string;
   /** One notification subject switched off — the consent report's drill-down. */
   silenced: string;
+  /** Seen in the last 1/7/30 days by the heartbeat — the dashboard's Active tile, as a list. */
+  active: string;
+  /** Signed up in the last this-many days — the dashboard's "new in 30d", as a list. */
+  joined: string;
   sort: string;
+};
+
+/** The sign-up windows offered, plus whichever one a link arrived with (the dashboard's 14, say). */
+function joinedOptions(current: string) {
+  const options = [
+    { value: '', label: 'Any time' },
+    { value: '7', label: 'Last 7 days' },
+    { value: '30', label: 'Last 30 days' },
+    { value: '90', label: 'Last 90 days' },
+    { value: '365', label: 'Last year' },
+  ];
+  if (current && !options.some(option => option.value === current)) {
+    options.push({ value: current, label: `Last ${current} days` });
+  }
+  return options;
+}
+
+const ACTIVE_WORDS: Record<string, string> = {
+  '1': 'active today (seen in the last 24 hours)',
+  '7': 'active this week (seen in the last 7 days)',
+  '30': 'active this month (seen in the last 30 days)',
 };
 
 /**
@@ -51,9 +76,26 @@ export async function UsersListView({ query }: { query: UsersListQuery }) {
     platform: query.platform || undefined,
     status: query.status || undefined,
     silenced: query.silenced || undefined,
+    active: query.active || undefined,
+    joined: query.joined || undefined,
     sort: query.sort,
   });
   const total = users.total ?? users.data.length;
+  const narrowedBy = [
+    query.active ? ACTIVE_WORDS[query.active] : null,
+    query.joined ? `joined in the last ${query.joined} days` : null,
+    query.q ? `matching “${query.q}”` : null,
+  ].filter(Boolean);
+  const order =
+    query.sort === 'seen'
+      ? 'most recently seen first'
+      : query.sort === 'oldest'
+        ? 'oldest first'
+        : query.sort === 'name'
+          ? 'by name'
+          : query.sort === 'trust'
+            ? 'lowest trust first'
+            : 'newest first';
 
   return (
     <Stack spacing={3}>
@@ -71,6 +113,25 @@ export async function UsersListView({ query }: { query: UsersListQuery }) {
             { value: 'deleted', label: 'Deleted' },
           ]}
           width={170}
+        />
+        <SelectFilter
+          label="Active"
+          param="active"
+          value={query.active}
+          options={[
+            { value: '', label: 'Any time' },
+            { value: '1', label: 'Today (24h)' },
+            { value: '7', label: 'This week (7d)' },
+            { value: '30', label: 'This month (30d)' },
+          ]}
+          width={160}
+        />
+        <SelectFilter
+          label="Joined"
+          param="joined"
+          value={query.joined}
+          options={joinedOptions(query.joined)}
+          width={150}
         />
         <SelectFilter
           label="Trust"
@@ -116,6 +177,7 @@ export async function UsersListView({ query }: { query: UsersListQuery }) {
           value={query.sort}
           options={[
             { value: 'newest', label: 'Newest first' },
+            { value: 'seen', label: 'Last seen' },
             { value: 'oldest', label: 'Oldest first' },
             { value: 'name', label: 'By name' },
             { value: 'trust', label: 'Lowest trust' },
@@ -133,7 +195,7 @@ export async function UsersListView({ query }: { query: UsersListQuery }) {
 
       <Panel
         title={`${number(total)} member${total === 1 ? '' : 's'}`}
-        subtitle={query.q ? `matching “${query.q}”` : 'newest first'}
+        subtitle={[...narrowedBy, order].join(' · ')}
         dense
       >
         <DataTable
@@ -214,7 +276,7 @@ export async function UsersListView({ query }: { query: UsersListQuery }) {
             ],
           }))}
           empty={
-            query.q || query.status || query.tier || query.platform || query.silenced
+            query.q || query.status || query.tier || query.platform || query.silenced || query.active || query.joined
               ? 'Nothing matches those filters.'
               : 'No account has been created yet.'
           }
@@ -228,7 +290,9 @@ export async function UsersListView({ query }: { query: UsersListQuery }) {
           newest request from any of their installs, written at most once every five minutes. Filtering by platform
           means “has a live install on it”, since a platform belongs to a phone rather than to an account.
           “Silenced” is a subject the member switched off themselves — a row that still matches the default is not
-          in it, because nobody refused anything.
+          in it, because nobody refused anything. “Active” is the same heartbeat as the dashboard’s Active today /
+          this week / this month tiles — any request from any install in that many hours — so the list is as long as
+          the tile says; what they did while here is on the Activity trail page.
         </Typography>
       </Box>
     </Stack>

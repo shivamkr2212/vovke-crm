@@ -189,6 +189,44 @@ export function SelectFilter({
 }
 
 /**
+ * A few choices side by side, for a switch that is read at a glance rather
+ * than picked from a list — which of a page's two lists to show.
+ */
+export function ToggleFilter({
+  param,
+  value,
+  options,
+  resets = 'offset',
+  ariaLabel,
+}: {
+  param: string;
+  value: string;
+  options: { value: string; label: string }[];
+  resets?: Resets;
+  ariaLabel: string;
+}) {
+  const { set, pending } = useParamNav();
+  return (
+    <ToggleButtonGroup
+      size="small"
+      exclusive
+      value={value}
+      disabled={pending}
+      onChange={(_event, next) => {
+        if (next !== null && next !== value) set({ [param]: next, ...cleared(resets) });
+      }}
+      aria-label={ariaLabel}
+    >
+      {options.map(option => (
+        <ToggleButton key={option.value} value={option.value} sx={{ px: 1.5 }}>
+          {option.label}
+        </ToggleButton>
+      ))}
+    </ToggleButtonGroup>
+  );
+}
+
+/**
  * Cursored paging, as two buttons.
  *
  * The trail is cursored on a time-ordered id rather than offset, so a page

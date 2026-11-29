@@ -20,12 +20,6 @@ export default function Page({ searchParams }: { searchParams: Promise<SearchPar
 
         <Stack spacing={0.5}>
           <Typography variant="h5">Sign in to VOKVE Admin</Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Pointed at{' '}
-            <Typography component="span" variant="body2" sx={{ fontFamily: 'var(--font-geist-mono)' }}>
-              {API_BASE}
-            </Typography>
-          </Typography>
         </Stack>
 
         <Suspense fallback={null}>

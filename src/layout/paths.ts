@@ -31,6 +31,20 @@ export const paths = {
     guide: `${ROOTS.DASHBOARD}/guide`,
     /** Growth, use, steps, coins, orders. */
     analytics: `${ROOTS.DASHBOARD}/analytics`,
+    /** Campaigns: an audience by behaviour, and a push, email or banner to it (RULES M13). */
+    campaigns: {
+      root: `${ROOTS.DASHBOARD}/campaigns`,
+      new: `${ROOTS.DASHBOARD}/campaigns/new`,
+      detail: (id: string) => `${ROOTS.DASHBOARD}/campaigns/${encodeURIComponent(id)}` as const,
+    },
+    /** App-open pop-ups: the banner in a window over Home as the app opens (RULES M14). */
+    popups: {
+      root: `${ROOTS.DASHBOARD}/popups`,
+      new: `${ROOTS.DASHBOARD}/popups/new`,
+      detail: (id: string) => `${ROOTS.DASHBOARD}/popups/${encodeURIComponent(id)}` as const,
+    },
+    /** The trail across every member: who opened which screen, and when. */
+    activity: `${ROOTS.DASHBOARD}/activity`,
     /** The fleet's faults, worst first — the list of what to fix next. */
     diagnose: `${ROOTS.DASHBOARD}/diagnose`,
     /** Every knob the step pipeline has (RULES A1–A28). */

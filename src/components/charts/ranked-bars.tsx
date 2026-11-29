@@ -1,3 +1,6 @@
+import type { UrlObject } from 'url';
+import Link from 'next/link';
+
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -17,6 +20,11 @@ export type RankedItem = {
    * read on its own.
    */
   tone?: 'accent' | 'alt' | 'warning' | 'critical';
+  /**
+   * What the bar counts, as a list — "Home · 412 members" opens those 412.
+   * A URL object because the link is built from a row's own value.
+   */
+  href?: UrlObject;
 };
 
 const TONES: Record<NonNullable<RankedItem['tone']>, string> = {
@@ -56,35 +64,52 @@ export function RankedBars({
 
   return (
     <Stack spacing={1.5} sx={{ width: '100%' }}>
-      {items.map(item => (
-        <Box key={item.label}>
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', mb: 0.5 }}>
-            <Typography variant="body2" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {item.label}
-            </Typography>
-            {item.hint && (
-              <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-                {item.hint}
+      {items.map(item => {
+        const row = (
+          <Box
+            key={item.label}
+            sx={item.href ? { '&:hover .ranked-label': { color: 'primary.main', textDecoration: 'underline' } } : undefined}
+          >
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'baseline', mb: 0.5 }}>
+              <Typography
+                className="ranked-label"
+                variant="body2"
+                sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
+                {item.label}
               </Typography>
-            )}
-            <Typography variant="subtitle2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-              {formatBy(valueFormat, item.value)}
-            </Typography>
-          </Stack>
-          {/* The track is the same hue a step toward the surface, so the
-              unfilled part still reads as part of the same measure. */}
-          <Box sx={{ height: 8, borderRadius: 1, bgcolor: 'var(--mui-palette-action-hover)', overflow: 'hidden' }}>
-            <Box
-              sx={{
-                height: 1,
-                width: `${Math.max(1.5, (item.value / ceiling) * 100)}%`,
-                borderRadius: 1,
-                bgcolor: TONES[item.tone ?? 'accent'],
-              }}
-            />
+              {item.hint && (
+                <Typography variant="caption" sx={{ color: 'text.disabled' }}>
+                  {item.hint}
+                </Typography>
+              )}
+              <Typography variant="subtitle2" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                {formatBy(valueFormat, item.value)}
+              </Typography>
+            </Stack>
+            {/* The track is the same hue a step toward the surface, so the
+                unfilled part still reads as part of the same measure. */}
+            <Box sx={{ height: 8, borderRadius: 1, bgcolor: 'var(--mui-palette-action-hover)', overflow: 'hidden' }}>
+              <Box
+                sx={{
+                  height: 1,
+                  width: `${Math.max(1.5, (item.value / ceiling) * 100)}%`,
+                  borderRadius: 1,
+                  bgcolor: TONES[item.tone ?? 'accent'],
+                }}
+              />
+            </Box>
           </Box>
-        </Box>
-      ))}
+        );
+        // A plain `<Link>` around the row: this is a server component (see `Stat`).
+        return item.href ? (
+          <Link key={item.label} href={item.href} style={{ display: 'block', color: 'inherit', textDecoration: 'none' }}>
+            {row}
+          </Link>
+        ) : (
+          row
+        );
+      })}
     </Stack>
   );
 }
