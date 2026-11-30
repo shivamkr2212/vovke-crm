@@ -65,9 +65,16 @@ export function ImportFoodsForm() {
 
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         A header row, then one food per row. The columns it looks for are <b>name</b> and <b>calories</b> — everything
-        else is optional: portion, protein, carbs, fat, fibre, emoji, quick add, sort, active. Spellings like “kcal”,
+        else is optional: portion, protein, carbs, fat, fibre, emoji, image, quick add, sort, active. Spellings like “kcal”,
         “Energy (kcal)”, “Carbohydrates” and “Fibre” are understood, and units in the cell (“104 kcal”, “3.2 g”) are
         read as numbers. <b>.xlsx</b> and <b>.csv</b> both work.
+      </Typography>
+
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        The <b>image</b> column takes a <b>name</b>, not a picture — <code>poha.jpg</code>. Upload the photos under{' '}
+        <b>Images</b> first, into any folder: the importer finds each name in the whole library, ignoring case, and the{' '}
+        <code>.jpg</code> may be left off. A full <code>https://…</code> URL works too. A name that matches nothing{' '}
+        <b>stops that row</b>, and the check says which name. Leave it blank and the food keeps the photo it has.
       </Typography>
 
       <Link

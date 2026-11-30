@@ -288,6 +288,13 @@ const MEAL_COLUMNS: Column[] = [
     values: ['🥣', '🥚', '🧀', '🥞', '🍗'],
   },
   {
+    header: 'Image',
+    width: 24,
+    needed: 'No',
+    note: 'The photo: the name of a picture uploaded under Images (oats.jpg — any folder, any case, the .jpg may be left off), or a full https link. Square, at least 300 × 300 (800 × 800 is best), since the app draws it in a circle. A name that matches no uploaded picture stops the row, and the check says which. Leave it blank and the food keeps the photo it has; the emoji stands in where there is none.',
+    values: ['oats.jpg', '', '', '', ''],
+  },
+  {
     header: 'Quick add',
     width: 11,
     needed: 'No',

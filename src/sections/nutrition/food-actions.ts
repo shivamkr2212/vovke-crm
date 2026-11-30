@@ -136,6 +136,7 @@ const COLUMNS = {
   fatsG: ['fat', 'fats', 'fat g', 'total fat'],
   fiberG: ['fiber', 'fibre', 'fiber g', 'dietary fiber'],
   emoji: ['emoji', 'icon'],
+  imageUrl: ['image', 'image url', 'photo', 'picture', 'image name', 'image file', 'photo name', 'thumbnail'],
   quickAdd: ['quickadd', 'quick add', 'quick', 'shortcut', 'tile'],
   sort: ['sort', 'order', 'position', 'rank'],
   active: ['active', 'enabled', 'live', 'published'],
@@ -186,6 +187,9 @@ function mapRow(row: SheetRow): Mapped {
   const quickAdd = truth(pick(row, [...COLUMNS.quickAdd]));
   const active = truth(pick(row, [...COLUMNS.active]));
   const sort = figure(pick(row, [...COLUMNS.sort]));
+  // A name from the image library (or a full URL), resolved by the API so the
+  // check can say which picture is missing. Blank keeps the photo it has.
+  const image = pick(row, [...COLUMNS.imageUrl]);
 
   return {
     problem: null,
@@ -194,6 +198,7 @@ function mapRow(row: SheetRow): Mapped {
       name: name.slice(0, 120),
       portion: (pick(row, [...COLUMNS.portion]) || '1 serving').slice(0, 80),
       emoji: pick(row, [...COLUMNS.emoji]).slice(0, 8) || undefined,
+      ...(image ? { imageUrl: image.slice(0, 500) } : {}),
       calories: Math.max(0, Math.round(calories)),
       proteinG: Math.max(0, figure(pick(row, [...COLUMNS.proteinG])) ?? 0),
       carbsG: Math.max(0, figure(pick(row, [...COLUMNS.carbsG])) ?? 0),
