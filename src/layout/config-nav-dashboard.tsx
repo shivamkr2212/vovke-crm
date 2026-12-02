@@ -210,6 +210,28 @@ export const navData: NavGroupData[] = [
         icon: <Iconify icon="solar:global-bold-duotone" />,
         caption: 'Every word on vokve.com, page by page',
       },
+      // Three of those pages get asked for by name often enough to sit here as well.
+      {
+        title: 'Banners',
+        path: paths.dashboard.website.page('banners'),
+        permission: 'website.view',
+        icon: <Iconify icon="solar:flag-bold-duotone" />,
+        caption: 'Top strip, home cards, corner popup',
+      },
+      {
+        title: 'Festive looks',
+        path: paths.dashboard.website.page('festive'),
+        permission: 'website.view',
+        icon: <Iconify icon="solar:confetti-minimalistic-bold-duotone" />,
+        caption: 'Diwali, Holi, New Year… by date',
+      },
+      {
+        title: 'Coming soon',
+        path: paths.dashboard.website.page('comingSoon'),
+        permission: 'website.view',
+        icon: <Iconify icon="solar:rocket-2-bold-duotone" />,
+        caption: 'Launch countdown and coming features',
+      },
       {
         title: 'Documents',
         path: paths.dashboard.website.documents,
