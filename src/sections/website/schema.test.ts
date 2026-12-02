@@ -83,3 +83,16 @@ test('labels, summaries and error counts read the way a person would', () => {
   assert.equal(summaryOf({ type: 'paragraph', text: 'We collect…' }), 'We collect…');
   assert.equal(errorsUnder({ 'hero.title': 'x', 'hero.cta.href': 'y', stats: 'z' }, 'hero'), 2);
 });
+
+test('a festive calendar row is listed by its festival and days; a nullable choice keeps its picture widget', () => {
+  assert.equal(summaryOf({ festival: 'holi', from: '2027-03-20', to: '2027-03-23', greeting: null, show: true }), 'Holi · 2027-03-20 → 2027-03-23');
+  assert.equal(summaryOf({ festival: 'newyear', from: '2026-12-31', to: '2027-01-02', show: false }), 'New Year · 2026-12-31 → 2027-01-02 · off');
+  // A banner is named by its title even though it can name a festival too.
+  assert.equal(summaryOf({ title: 'Diwali offer', festival: 'diwali', from: null }), 'Diwali offer');
+  const picture = unwrapNullable({ default: null, title: 'Share picture', anyOf: [{ type: 'string', format: 'uri', widget: 'image' }, { type: 'null' }] });
+  assert.equal(picture.nullable, true);
+  assert.equal(picture.inner.widget, 'image');
+  assert.equal(picture.inner.title, 'Share picture');
+  const festival = unwrapNullable({ default: null, anyOf: [{ type: 'string', enum: ['holi', 'diwali'] }, { type: 'null' }] });
+  assert.equal(fieldKind(festival.inner).kind, 'enum');
+});

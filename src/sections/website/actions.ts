@@ -189,3 +189,13 @@ export async function deleteEnquiry(_previous: FormState, form: FormData): Promi
   revalidatePath(paths.dashboard.website.enquiries);
   redirect(paths.dashboard.website.enquiries);
 }
+
+// ─── Waitlist ──────────────────────────────────────────────────────────────
+
+export async function removeFromWaitlist(_previous: FormState, form: FormData): Promise<FormState> {
+  const id = String(form.get('id') ?? '');
+  const result = await adminWrite<{ removed: boolean }>('DELETE', `/admin/site/waitlist/${encodeURIComponent(id)}`);
+  if (!result.ok) return { error: result.error };
+  revalidatePath(paths.dashboard.website.waitlist);
+  return { ok: 'Taken off the list.' };
+}

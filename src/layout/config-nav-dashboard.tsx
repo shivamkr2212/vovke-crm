@@ -224,6 +224,13 @@ export const navData: NavGroupData[] = [
         icon: <Iconify icon="solar:inbox-line-bold-duotone" />,
         caption: 'Messages from the contact form',
       },
+      {
+        title: 'Waitlist',
+        path: paths.dashboard.website.waitlist,
+        permission: 'enquiries.view',
+        icon: <Iconify icon="solar:bell-bing-bold-duotone" />,
+        caption: 'Who wants to hear the day the app is out',
+      },
     ],
   },
   {

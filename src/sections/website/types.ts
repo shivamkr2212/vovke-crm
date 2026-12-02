@@ -40,6 +40,32 @@ export interface SiteOverview {
   pages: SitePageRow[];
   documents: SiteDocumentRow[];
   enquiries: { new: number; open: number; total: number };
+  /** People waiting to hear about the launch. */
+  waitlist?: { total: number };
+}
+
+export type WaitlistPlatform = 'android' | 'ios';
+
+export interface WaitlistEntry {
+  id: string;
+  email: string;
+  name: string | null;
+  platform: WaitlistPlatform | null;
+  /** The page they joined from: /coming-soon or / (the home page's form). */
+  page: string | null;
+  /** Their account, when the address is already a member's. */
+  userId: string | null;
+  createdAt: string | null;
+}
+
+export interface WaitlistList {
+  total: number;
+  limit: number;
+  offset: number;
+  everyone: number;
+  lastWeek: number;
+  platforms: { android: number; ios: number; unknown: number };
+  data: WaitlistEntry[];
 }
 
 export interface SiteToken {

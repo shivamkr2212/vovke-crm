@@ -22,7 +22,7 @@ export interface JsonSchema {
   default?: unknown;
   title?: string;
   description?: string;
-  /** The API's hint for a special box: `icon`, `date`, `numbers`, `faq-ids`, `href`, `order`. */
+  /** The API's hint for a special box: `icon`, `date`, `image`, `numbers`, `faq-ids`, `href`, `order`. */
   widget?: string;
   multiline?: boolean;
   minItems?: number;
@@ -226,6 +226,33 @@ const LABELS: Record<string, string> = {
   companyTitle: 'Company box title',
   bodyTemplate: 'Email text',
   buttonLabel: 'Button',
+  // Festive looks, banners and the launch (their enum choices are named here too).
+  newyear: 'New Year',
+  republic: 'Republic Day',
+  independence: 'Independence Day',
+  holi: 'Holi',
+  eid: 'Eid',
+  diwali: 'Diwali',
+  christmas: 'Christmas',
+  celebration: 'Celebration (our colours)',
+  bar: 'Strip above the header',
+  home: 'Home page',
+  popup: 'Corner popup',
+  everywhere: 'Every page',
+  brand: 'Our red',
+  soft: 'Soft (paper)',
+  festive: 'Festival colours',
+  comingSoon: 'Coming soon',
+  statusWords: 'Status words',
+  launchedText: 'Once the day comes',
+  countText: 'How many are waiting',
+  countMinimum: 'Show the number from',
+  emailPlaceholder: 'Email box hint',
+  nameLabel: 'Name box label',
+  platformLabel: 'Phone question',
+  androidLabel: 'Android word',
+  iosLabel: 'iPhone word',
+  eta: 'When',
 };
 
 /** "primaryCta" → "Main button"; anything not named above → "Primary cta". */
@@ -256,6 +283,11 @@ export function summaryOf(value: unknown): string {
     return `Definitions · ${typeof item?.term === 'string' ? item.term : ''}`;
   }
   if (record.type === 'callout') return `Callout · ${typeof record.title === 'string' && record.title ? record.title : String(record.text ?? '')}`;
+  // A festive calendar row: which festival, and its days.
+  if (record.title === undefined && typeof record.festival === 'string' && typeof record.from === 'string') {
+    const day = (value: unknown) => (typeof value === 'string' ? value.slice(0, 10) : '');
+    return `${labelFor(record.festival)} · ${day(record.from)} → ${day(record.to)}${record.show === false ? ' · off' : ''}`;
+  }
   for (const key of SUMMARY_KEYS) {
     const found = record[key];
     if (typeof found === 'string' && found.trim()) return found;

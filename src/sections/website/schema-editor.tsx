@@ -203,7 +203,7 @@ const Field = memo(function Field({ schema, value, path, name, bare = false }: F
     case 'text':
       return <TextBox schema={inner} value={value} path={path} name={name} multiline={kind.multiline} nullable={nullable} />;
     case 'enum':
-      return <EnumBox schema={inner} options={kind.options} value={value} path={path} name={name} />;
+      return <EnumBox schema={inner} options={kind.options} value={value} path={path} name={name} nullable={nullable} />;
     case 'number':
       return <NumberBox schema={inner} value={value} path={path} name={name} integer={kind.integer} />;
     case 'boolean':
@@ -568,7 +568,7 @@ function TextBox({
         options={icons}
         value={text || null}
         disabled={disabled}
-        onChange={(_event, next) => onChange(path, next ?? '')}
+        onChange={(_event, next) => onChange(path, next ? next : nullable ? null : '')}
         renderInput={params => (
           <TextField
             {...params}
@@ -579,6 +579,34 @@ function TextBox({
           />
         )}
       />
+    );
+  }
+
+  if (schema.widget === 'image') {
+    const looksLikePicture = /^https:\/\/\S+$/i.test(text);
+    return (
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+        <TextField
+          size="small"
+          fullWidth
+          label={title}
+          value={text}
+          placeholder="https://…"
+          disabled={disabled}
+          onChange={event => set(event.target.value.trim())}
+          error={Boolean(errors[path])}
+          helperText={helper(errors, path, schema, emptyNote) ?? 'Copy a picture’s link from Images and paste it here.'}
+          slotProps={{ inputLabel: { shrink: true } }}
+        />
+        {looksLikePicture && (
+          <Box
+            component="img"
+            src={text}
+            alt=""
+            sx={{ width: 72, height: 40, flexShrink: 0, objectFit: 'cover', borderRadius: 1, border: 1, borderColor: 'divider' }}
+          />
+        )}
+      </Stack>
     );
   }
 
@@ -617,9 +645,31 @@ function TextBox({
   );
 }
 
-function EnumBox({ schema, options, value, path, name }: { schema: JsonSchema; options: string[]; value: unknown; path: string; name: string }) {
+/** The "nothing picked" choice of a list that may be left empty. */
+const NONE = '__none__';
+
+function EnumBox({
+  schema,
+  options,
+  value,
+  path,
+  name,
+  nullable = false,
+}: {
+  schema: JsonSchema;
+  options: string[];
+  value: unknown;
+  path: string;
+  name: string;
+  nullable?: boolean;
+}) {
   const { onChange, disabled, errors } = useEditor();
-  const current = typeof value === 'string' && options.includes(value) ? value : String(schema.default ?? options[0] ?? '');
+  const current =
+    typeof value === 'string' && options.includes(value)
+      ? value
+      : nullable && (value === null || value === undefined)
+        ? NONE
+        : String(schema.default ?? options[0] ?? '');
   return (
     <TextField
       select
@@ -628,10 +678,15 @@ function EnumBox({ schema, options, value, path, name }: { schema: JsonSchema; o
       label={labelFor(name, schema)}
       value={current}
       disabled={disabled}
-      onChange={event => onChange(path, event.target.value)}
+      onChange={event => onChange(path, nullable && event.target.value === NONE ? null : event.target.value)}
       error={Boolean(errors[path])}
       helperText={helper(errors, path, schema)}
     >
+      {nullable && (
+        <MenuItem value={NONE}>
+          <em>None</em>
+        </MenuItem>
+      )}
       {options.map(option => (
         <MenuItem key={option} value={option}>
           {labelFor(option)}

@@ -986,12 +986,15 @@ export const sectionGuides: SectionGuide[] = [
     title: 'Website',
     question: 'What does vokve.com say, and who changed it last?',
     what:
-      'Every page of the public website — the header and footer, Home (with How it works, Features, Challenges, Fair play), About, FAQ, Contact, the legal hub, Delete your account, the licences and the invite-link page — and whether each still says what the site shipped with. The website reads all of it from the API, so a save here is a change on the site with no deploy.',
+      'Every page of the public website — the header and footer (with the search-engine settings), Home (with How it works, Features, Challenges, Fair play), Coming soon (the launch countdown, the waitlist form and the features on the way), Festive looks (New Year, Holi, Eid, Diwali… by date), Banners (the strip above the header, home cards, the corner popup), About, FAQ, Contact, the legal hub, Delete your account, the licences and the invite-link page — and whether each still says what the site shipped with. The website reads all of it from the API, so a save here is a change on the site with no deploy.',
     how: [
       'Press Edit on a page to open its form. Each section of the page is a fold; open the one you came for.',
       'The contact details, store links and social profiles are not here: they are on Contact & links, and every page fills them in.',
       'The FAQ’s questions are the Help centre’s articles, and the home page’s challenge board is the live list from Challenges — change them there. An article switched to “app only” in the Help centre stays off the website.',
       '“Refresh the website now” asks the site to re-read every page, for after a deploy or when a change has not shown.',
+      'Festive looks follow their calendar by themselves, India time — a look starts at midnight on its first day. To try one out now, pick it in “Show a look right now” (everyone sees it), then empty that box again.',
+      'A banner with dates starts and stops by itself. Banners and greetings can say “Only during” a festival, so they come and go with its look.',
+      'Search engines: Header, footer & SEO › Search engines holds the Google and Bing verification codes, the share picture, and the switch that keeps the whole site out of search results. Each page also has its own share picture and “Keep out of search results”.',
     ],
     writes: ['Ask the website to refresh'],
     careful: [
@@ -1013,6 +1016,9 @@ export const sectionGuides: SectionGuide[] = [
       'Icons are picked from the list the website can draw. Questions on the home page are picked from the Help centre, in the order you pick them.',
       'On Home, “Sections and their order” moves the sections below the hero and switches any of them off. A hidden section’s links leave the header menu, the footer and the announcement bar with it; Download can move but not be hidden, because “Get the app” points at it.',
       'History lists every save; Restore makes an old one live again as a new save. “Back to the shipped copy” returns to the words the site shipped with.',
+      'A picture box takes a link: copy it from Images and paste it — a small preview shows beside the box. Share pictures look best at 1200 × 630.',
+      'Festive looks: each calendar row is a festival and its first and last day, India time; when two rows overlap, the higher one wins. Holi, Eid and Diwali follow the moon — check their dates each year.',
+      'Banners: “Where” picks the strip above the header, a card on Home or the corner popup. Give a banner a first and last day to have it start and stop by itself, a “Count down to” day for a live countdown, and “Only during” to tie it to a festival. Changing a banner’s words shows it again to visitors who had closed it.',
     ],
     writes: ['Save a page (live at once)', 'Restore an earlier version', 'Go back to the shipped copy'],
     careful: [
@@ -1090,6 +1096,25 @@ export const sectionGuides: SectionGuide[] = [
     careful: [
       'Sending needs email set up on the API; without it only logging is offered.',
       'Delete removes their words and every answer for good — for spam, or when somebody asks to be forgotten.',
+    ],
+  },
+  {
+    pattern: '/dashboard/website/waitlist',
+    group: 'Website',
+    title: 'Waitlist',
+    question: 'Who wants to hear the day the app is out?',
+    what:
+      'Everybody who left their email in the “Notify me” form on vokve.com/coming-soon or the home page: their address, the name and phone they gave (if they did), where they joined from, and whether the address is already a member’s.',
+    how: [
+      'Search by email or name; filter by the phone they named.',
+      'On launch day, press “Download as a sheet” and send one email to the list from the mailbox you send marketing from.',
+      'The form’s words, the launch day (its countdown) and whether the “how many are waiting” line shows are on Website › Pages › Coming soon.',
+    ],
+    writes: ['Take somebody off the list'],
+    careful: [
+      'Nothing is emailed when somebody joins, and nothing is sent from here — the support mailbox shares its daily limit with sign-in codes.',
+      'Joining twice with one address keeps one row. The form limits each visitor to a few tries an hour and quietly drops what a bot fills in.',
+      'Take somebody off when they ask; the row goes for good and the log keeps only that a row was removed.',
     ],
   },
   {

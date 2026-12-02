@@ -145,6 +145,8 @@ export const paths = {
       document: (slug: string) => `${ROOTS.DASHBOARD}/website/documents/${encodeURIComponent(slug)}` as const,
       enquiries: `${ROOTS.DASHBOARD}/website/enquiries`,
       enquiry: (id: string) => `${ROOTS.DASHBOARD}/website/enquiries/${encodeURIComponent(id)}` as const,
+      waitlist: `${ROOTS.DASHBOARD}/website/waitlist`,
+      waitlistExport: `${ROOTS.DASHBOARD}/website/waitlist/export`,
     },
   },
 } as const;

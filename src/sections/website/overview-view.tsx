@@ -40,16 +40,26 @@ export async function WebsiteOverviewView() {
       )}
 
       <Grid container spacing={3}>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2.4 }}>
           <Stat label="Pages changed" value={`${edited} of ${site.pages.length}`} icon="solar:global-bold-duotone" goodDirection="none" hint="The rest still say what the site shipped with" />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2.4 }}>
           <Stat label="Documents live" value={`${published} of ${site.documents.length}`} icon="solar:document-text-bold-duotone" goodDirection="none" hint="Policies and other text pages" />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2.4 }}>
           <Stat label="Messages waiting" value={String(waiting)} icon="solar:inbox-line-bold-duotone" goodDirection="down" hint={`${site.enquiries.new} not opened yet`} />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2.4 }}>
+          <Stat
+            label="On the waitlist"
+            value={String(site.waitlist?.total ?? 0)}
+            icon="solar:bell-bing-bold-duotone"
+            goodDirection="up"
+            hint="Waiting to hear the app is out"
+            href={paths.dashboard.website.waitlist}
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, md: 4, lg: 2.4 }}>
           <Stat
             label="Shows on the site"
             value={site.refresh === 'on' ? 'At once' : 'Within the hour'}
