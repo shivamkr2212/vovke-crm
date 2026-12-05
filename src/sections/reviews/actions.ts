@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 
 import { adminWrite } from '@/src/lib/api';
 import { decimal, number } from '@/src/lib/format';
-import type { ReviewDeleteResult, ReviewEditResult } from '@/src/lib/types';
+import type { ReviewDeleteResult, ReviewEditResult, ReviewPhotoVerdictResult } from '@/src/lib/types';
 
 export type ReviewActionState = { ok?: string; error?: string };
 
@@ -64,5 +64,32 @@ export async function editReview(_previous: ReviewActionState, form: FormData): 
   const { rating: after, changed } = result.data;
   return {
     ok: `Saved (${changed.join(', ')}). ${result.data.itemId} reads ${decimal(after.average, 1)} from ${number(after.count)} review(s).`,
+  };
+}
+
+/**
+ * Publishes a review photo or keeps it off the product page (D-130). A
+ * rejected photo is deleted by the API there and then, so a rejection
+ * cannot be undone; the writer sees "Not approved" in the app.
+ */
+export async function judgeReviewPhoto(_previous: ReviewActionState, form: FormData): Promise<ReviewActionState> {
+  const reviewId = text(form, 'reviewId');
+  const photoId = text(form, 'photoId');
+  const status = text(form, 'status');
+  if (status !== 'approved' && status !== 'rejected') return { error: 'Approve or reject?' };
+
+  const result = await adminWrite<ReviewPhotoVerdictResult>(
+    'POST',
+    `/admin/shop/reviews/${encodeURIComponent(reviewId)}/photos/${encodeURIComponent(photoId)}`,
+    { status },
+  );
+  if (!result.ok) return { error: result.error };
+
+  revalidatePath('/dashboard/reviews');
+  const left = result.data.photosWaiting;
+  return {
+    ok: `${status === 'approved' ? 'Published' : 'Rejected and deleted'}. ${
+      left === 0 ? 'No photos left waiting.' : `${number(left)} still waiting.`
+    }`,
   };
 }

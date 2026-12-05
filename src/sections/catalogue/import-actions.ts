@@ -60,8 +60,12 @@ const COLUMNS = {
   price: ['price', 'price inr', 'price rs', 'selling price', 'sale price', 'our price', 'rate'],
   mrp: ['mrp', 'list price', 'original price', 'strike price', 'compare at price', 'market price'],
   coinPrice: ['coin price', 'coins', 'coin cost', 'price in coins', 'coins price'],
-  category: ['category', 'shelf', 'collection', 'department'],
+  // Its own column since D-127: "Men" + "Clothing" is Men's clothing, and
+  // "Women" + "Clothing" is Women's — the same shelf name in two places.
+  department: ['department', 'dept', 'gender', 'section'],
+  category: ['category', 'shelf', 'collection'],
   subcategory: ['subcategory', 'sub category', 'sub shelf', 'type', 'subtype'],
+  alsoIn: ['also show in', 'also in', 'also list in', 'also listed in', 'show also in', 'more places'],
   paymentMode: ['payment mode', 'pay with', 'payment', 'buy with', 'pay by'],
   emoji: ['emoji', 'icon'],
   imageUrl: ['image', 'image url', 'photo', 'thumbnail', 'main image', 'main photo', 'cover', 'image name', 'image file'],
@@ -77,7 +81,32 @@ const COLUMNS = {
   active: ['active', 'enabled', 'live', 'published', 'on shelf'],
   onHand: ['stock', 'on hand', 'onhand', 'quantity', 'qty', 'inventory', 'units'],
   lowStockAt: ['low stock at', 'low stock', 'reorder at', 'low', 'reorder level'],
+  // The product's promises (D-130) — the product page's Delivery details and All details.
+  sellerName: ['seller', 'sold by', 'seller name'],
+  returnDays: ['return days', 'returns', 'return window', 'return in days', 'returnable days'],
+  handlingDays: ['extra days to ship', 'handling days', 'dispatch days', 'extra days'],
+  warranty: ['warranty', 'warranty summary'],
+  warrantyDetails: ['warranty details', 'warranty terms'],
+  manufacturer: ['manufacturer', 'manufactured by', 'maker'],
+  packer: ['packer', 'packed by'],
+  importer: ['importer', 'imported by'],
+  countryOfOrigin: ['country of origin', 'origin', 'made in'],
+  genericName: ['generic name'],
+  netQuantity: ['net quantity', 'net qty', 'net contents', 'pack size'],
 } as const;
+
+/**
+ * A return-days cell: a number, or words a sheet uses for "not returnable".
+ * Blank (undefined) leaves the product on the shop's window.
+ */
+function returnDaysOf(raw: string): number | null | undefined {
+  const value = raw.trim().toLowerCase();
+  if (!value) return undefined;
+  if (/^(no|none|no return|not returnable|non returnable|non-returnable|0)$/.test(value)) return 0;
+  if (/^(default|shop|standard)$/.test(value)) return null;
+  const days = figure(value);
+  return days === null ? undefined : Math.max(0, Math.min(365, Math.round(days)));
+}
 
 /** The four badges the app can draw; anything else would be a blank chip. */
 const BADGES = ['bestseller', 'popular', 'new_arrival', 'limited'] as const;
@@ -207,6 +236,14 @@ function mapRow(row: SheetRow): Mapped {
   const lowStockAt = figure(pick(row, [...COLUMNS.lowStockAt]));
 
   const subcategory = pick(row, [...COLUMNS.subcategory]);
+  const department = pick(row, [...COLUMNS.department]).trim();
+  // "Women > Clothing > T-shirts & Tops; Kids > Clothing" — one place per
+  // part; commas stay inside a name like "Shorts, Joggers".
+  const alsoIn = pick(row, [...COLUMNS.alsoIn])
+    .split(/[;|\n]/)
+    .map(part => part.trim())
+    .filter(Boolean)
+    .slice(0, 10);
   const description = pick(row, [...COLUMNS.description]);
   const imageUrl = pick(row, [...COLUMNS.imageUrl]);
   const images = list(pick(row, [...COLUMNS.images]), 10);
@@ -217,6 +254,19 @@ function mapRow(row: SheetRow): Mapped {
   const featured = truth(pick(row, [...COLUMNS.featured]));
   const active = truth(pick(row, [...COLUMNS.active]));
   const sort = figure(pick(row, [...COLUMNS.sort]));
+  const returnDays = returnDaysOf(pick(row, [...COLUMNS.returnDays]));
+  const handlingDays = figure(pick(row, [...COLUMNS.handlingDays]));
+  const sellerName = pick(row, [...COLUMNS.sellerName]).trim();
+  const warrantySummary = pick(row, [...COLUMNS.warranty]).trim();
+  const warrantyDetails = pick(row, [...COLUMNS.warrantyDetails]).trim();
+  const maker = {
+    manufacturer: pick(row, [...COLUMNS.manufacturer]).trim().slice(0, 300) || null,
+    packer: pick(row, [...COLUMNS.packer]).trim().slice(0, 300) || null,
+    importer: pick(row, [...COLUMNS.importer]).trim().slice(0, 300) || null,
+    countryOfOrigin: pick(row, [...COLUMNS.countryOfOrigin]).trim().slice(0, 60) || null,
+    genericName: pick(row, [...COLUMNS.genericName]).trim().slice(0, 80) || null,
+    netQuantity: pick(row, [...COLUMNS.netQuantity]).trim().slice(0, 60) || null,
+  };
 
   return {
     problem: null,
@@ -229,8 +279,13 @@ function mapRow(row: SheetRow): Mapped {
       price: Math.round(price * 100),
       ...(mrp === null ? {} : { mrp: Math.round(mrp * 100) }),
       ...(coinPrice === null ? {} : { coinPrice: Math.round(coinPrice) }),
-      category: category.trim().slice(0, 40),
+      // A slug, a name, or a path — "Men > Clothing > T-shirts" — which the
+      // API resolves, department first, and refuses by line when it is
+      // ambiguous.
+      category: category.trim().slice(0, 160),
       ...(subcategory ? { subcategory: subcategory.slice(0, 60) } : {}),
+      ...(department ? { department: department.slice(0, 40) } : {}),
+      ...(alsoIn.length > 0 ? { alsoIn: alsoIn.map(place => place.slice(0, 160)) } : {}),
       ...(mode === undefined ? {} : { paymentMode: mode }),
       ...(pick(row, [...COLUMNS.emoji]) ? { emoji: pick(row, [...COLUMNS.emoji]).slice(0, 8) } : {}),
       ...(imageUrl ? { imageUrl: imageUrl.slice(0, 500) } : {}),
@@ -246,6 +301,14 @@ function mapRow(row: SheetRow): Mapped {
       ...(active === undefined ? {} : { active }),
       ...(onHand === null ? {} : { onHand: Math.round(onHand) }),
       ...(lowStockAt === null ? {} : { lowStockAt: Math.max(0, Math.round(lowStockAt)) }),
+      // D-130: a blank cell leaves the product as it is.
+      ...(sellerName ? { sellerName: sellerName.slice(0, 80) } : {}),
+      ...(returnDays === undefined ? {} : { returnDays }),
+      ...(handlingDays === null ? {} : { handlingDays: Math.max(0, Math.min(60, Math.round(handlingDays))) }),
+      ...(warrantySummary
+        ? { warranty: { summary: warrantySummary.slice(0, 80), details: warrantyDetails.slice(0, 1000) || null } }
+        : {}),
+      ...(Object.values(maker).some(Boolean) ? { manufacturerInfo: maker } : {}),
     },
   };
 }

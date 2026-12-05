@@ -72,6 +72,22 @@ export function ImportProductsForm() {
       </Typography>
 
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        <b>Delivery, returns and warranty</b> (optional): <b>sold by</b>, <b>return days</b> (a number; <code>0</code>{' '}
+        or <code>No return</code> for not returnable; blank = the shop’s), <b>extra days to ship</b>, <b>warranty</b>{' '}
+        and <b>warranty details</b>, and the label facts — <b>manufactured by</b>, <b>packed by</b>,{' '}
+        <b>imported by</b>, <b>country of origin</b>, <b>generic name</b>, <b>net quantity</b>. A blank cell leaves
+        the product as it is.
+      </Typography>
+
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        <b>Where it goes:</b> Men, Women and Kids each have a “Clothing”, so say whose — a <b>department</b> column
+        (<code>Men</code>) beside <b>category</b> (<code>Clothing</code>) and <b>subcategory</b> (<code>T-shirts</code>),
+        or the whole path in the category column: <code>Men &gt; Clothing &gt; T-shirts</code>. A shelf’s slug
+        (<code>men-clothing</code>) works too. To show a product in more places, add an <b>also show in</b> column with
+        paths separated by <code>;</code> — <code>Women &gt; Clothing &gt; T-shirts &amp; Tops; Sports &gt; Running</code>.
+      </Typography>
+
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         The <b>images</b> column takes <b>names</b>, not pictures — <code>bottle-750.jpg</code>, separated by commas
         for a gallery. Upload the pictures under <b>Images</b> first, into any folder: the importer finds each name in
         the whole library, ignoring case, and the <code>.jpg</code> may be left off. A full <code>https://…</code> URL

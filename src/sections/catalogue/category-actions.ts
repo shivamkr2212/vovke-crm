@@ -8,7 +8,9 @@ import { slugify } from '@/src/lib/slug';
 import type {
   CategoryDeleteResult,
   CategoryResult,
+  DepartmentDeleteResult,
   RecategoriseResult,
+  StarterTreeResult,
   SubcategoryDeleteResult,
   SubcategoryEditResult,
   SubcategoryResult,
@@ -46,6 +48,8 @@ export async function createCategory(_previous: CategoryActionState, form: FormD
     name,
     description: text(form, 'description') || undefined,
     icon: text(form, 'icon') || undefined,
+    department: text(form, 'department') || null,
+    imageUrl: text(form, 'imageUrl') || null,
     ...(text(form, 'sort') ? { sort: Number(text(form, 'sort')) } : {}),
     active: form.getAll('active').map(String).pop() === 'on',
     note: text(form, 'note') || undefined,
@@ -78,8 +82,12 @@ export async function reorderCategory(_previous: CategoryActionState, form: Form
   if (!result.ok) return { error: result.error };
 
   shelvesChanged();
-  const position = (result.data.data ?? []).findIndex(row => row.category === slug) + 1;
-  return { ok: position > 0 ? `Now ${position} on the row.` : 'Moved.' };
+  // Shelves move within their department (D-127), so the place worth
+  // saying is the one among its siblings.
+  const rows = result.data.data ?? [];
+  const department = rows.find(row => row.category === slug)?.department ?? null;
+  const position = rows.filter(row => row.department === department).findIndex(row => row.category === slug) + 1;
+  return { ok: position > 0 ? `Now ${position} in its department.` : 'Moved.' };
 }
 
 /** The same, for one name inside a shelf's own list. */
@@ -117,6 +125,9 @@ export async function updateCategory(_previous: CategoryActionState, form: FormD
     name,
     description: text(form, 'description'),
     icon: text(form, 'icon') || undefined,
+    // Empty is a real answer: no department, which the app lists as "More".
+    department: text(form, 'department') || null,
+    imageUrl: text(form, 'imageUrl') || null,
     ...(text(form, 'sort') ? { sort: Number(text(form, 'sort')) } : {}),
     active: form.getAll('active').map(String).pop() === 'on',
     note: text(form, 'note') || undefined,
@@ -289,5 +300,120 @@ export async function moveItems(_previous: CategoryActionState, form: FormData):
     ok: `${number(moved)} item(s) moved to ${text(form, 'category')}${
       missing.length > 0 ? ` · not found: ${missing.join(', ')}` : ''
     }.`,
+  };
+}
+
+// ─── The departments the shelves hang under (D-127) ────────────────────────
+
+/** Adds a department: a new tab in the app, with no shelves until one is put under it. */
+export async function createDepartment(_previous: CategoryActionState, form: FormData): Promise<CategoryActionState> {
+  const name = text(form, 'name');
+  if (!name) return { error: 'What is it called? That is the tab a member reads — Men, Women, Kids.' };
+  const slug = text(form, 'slug') || slugify(name);
+  if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(slug)) {
+    return { error: `“${name}” does not make a slug — type one, like all-sports.` };
+  }
+
+  const result = await adminWrite<CategoryResult>('POST', '/admin/shop/departments', {
+    slug,
+    name,
+    description: text(form, 'description') || undefined,
+    icon: text(form, 'icon') || undefined,
+    imageUrl: text(form, 'imageUrl') || null,
+    ...(text(form, 'sort') ? { sort: Number(text(form, 'sort')) } : {}),
+    active: form.getAll('active').map(String).pop() === 'on',
+    note: text(form, 'note') || undefined,
+  });
+  if (!result.ok) return { error: result.error };
+
+  shelvesChanged();
+  return { ok: `${name} is a department. Put shelves under it from each shelf’s pencil — it shows in the app once one of them has items.` };
+}
+
+/** Renames a department, changes its tile, or takes it off the app. Never re-keys it. */
+export async function updateDepartment(_previous: CategoryActionState, form: FormData): Promise<CategoryActionState> {
+  const slug = text(form, 'slug');
+  const name = text(form, 'name');
+  if (!slug) return { error: 'Which department?' };
+  if (!name) return { error: 'A department needs a name.' };
+
+  const result = await adminWrite<CategoryResult>('PUT', `/admin/shop/departments/${encodeURIComponent(slug)}`, {
+    name,
+    description: text(form, 'description'),
+    icon: text(form, 'icon') || undefined,
+    imageUrl: text(form, 'imageUrl') || null,
+    ...(text(form, 'sort') ? { sort: Number(text(form, 'sort')) } : {}),
+    active: form.getAll('active').map(String).pop() === 'on',
+    note: text(form, 'note') || undefined,
+  });
+  if (!result.ok) return { error: result.error };
+
+  shelvesChanged();
+  const department = result.data.departments.find(entry => entry.department === slug);
+  return {
+    ok: `Saved: ${name}${department && !department.departmentActive ? ' — off the app, and its shelves show under More' : ''}.`,
+  };
+}
+
+/** One place along the row of departments. */
+export async function reorderDepartment(_previous: CategoryActionState, form: FormData): Promise<CategoryActionState> {
+  const slug = text(form, 'slug');
+  const direction = text(form, 'direction');
+  if (!slug) return { error: 'Which department?' };
+  if (direction !== 'up' && direction !== 'down') return { error: 'Up or down?' };
+
+  const result = await adminWrite<CategoryResult>(
+    'POST',
+    `/admin/shop/departments/${encodeURIComponent(slug)}/reorder`,
+    { direction },
+  );
+  if (!result.ok) return { error: result.error };
+
+  shelvesChanged();
+  const position = result.data.departments.findIndex(row => row.department === slug) + 1;
+  return { ok: position > 0 ? `Now ${position} on the row.` : 'Moved.' };
+}
+
+/**
+ * Deletes a department. Nothing is filed on one, so no item moves: its
+ * shelves go under another department, or under none ("More" in the app).
+ * Typing the slug is the confirmation.
+ */
+export async function deleteDepartment(_previous: CategoryActionState, form: FormData): Promise<CategoryActionState> {
+  const slug = text(form, 'slug');
+  if (text(form, 'confirm') !== slug) return { error: `Type ${slug} to confirm — this cannot be undone.` };
+  const moveTo = text(form, 'moveTo');
+
+  const result = await adminWrite<DepartmentDeleteResult>('DELETE', `/admin/shop/departments/${encodeURIComponent(slug)}`, {
+    moveTo: moveTo || null,
+    note: text(form, 'note') || undefined,
+  });
+  if (!result.ok) return { error: result.error };
+
+  shelvesChanged();
+  const { moved, movedTo } = result.data;
+  return {
+    ok: `${slug} is gone${moved > 0 ? ` — ${number(moved)} shel${moved === 1 ? 'f' : 'ves'} ${movedTo ? `moved under ${movedTo}` : 'now show under More'}` : ''}.`,
+  };
+}
+
+/**
+ * Writes the standard tree — Men, Women, Kids, Sports and their shelves —
+ * where it is missing. Safe to press twice: nothing an operator renamed,
+ * moved or deleted is touched, and no item moves.
+ */
+export async function applyStarterTree(_previous: CategoryActionState, form: FormData): Promise<CategoryActionState> {
+  const result = await adminWrite<StarterTreeResult>('POST', '/admin/shop/departments/starter', {
+    note: text(form, 'note') || undefined,
+  });
+  if (!result.ok) return { error: result.error };
+
+  shelvesChanged();
+  const { departments, shelves, subcategories } = result.data.created;
+  if (departments + shelves + subcategories === 0) return { ok: 'Everything in the standard structure is already here — nothing added.' };
+  return {
+    ok: `Added ${number(departments)} department(s), ${number(shelves)} shel${shelves === 1 ? 'f' : 'ves'} and ${number(
+      subcategories,
+    )} subcategories. Now file products onto them — the product form, “Move items” below, or a sheet.`,
   };
 }

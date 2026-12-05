@@ -103,6 +103,13 @@ export const navData: NavGroupData[] = [
         caption: 'What each shelf carries, and its subcategories',
       },
       {
+        title: 'Product page',
+        path: paths.dashboard.productPage,
+        permission: 'catalogue.view',
+        icon: <Iconify icon="solar:smartphone-2-bold-duotone" />,
+        caption: 'Banners, similar, recommended, recently viewed',
+      },
+      {
         title: 'Coupons',
         path: paths.dashboard.coupons,
         permission: 'coupons.view',
@@ -122,6 +129,13 @@ export const navData: NavGroupData[] = [
         permission: 'reviews.view',
         icon: <Iconify icon="solar:star-bold-duotone" />,
         caption: 'What members wrote, worst first',
+      },
+      {
+        title: 'Questions',
+        path: paths.dashboard.questions,
+        permission: 'reviews.view',
+        icon: <Iconify icon="solar:chat-round-dots-bold-duotone" />,
+        caption: 'What members asked — answer to publish',
       },
       {
         title: 'Messages',
@@ -292,6 +306,13 @@ export const navData: NavGroupData[] = [
         permission: 'content.view',
         icon: <Iconify icon="solar:quote-square-bold-duotone" />,
         caption: 'The lines each screen says',
+      },
+      {
+        title: 'App home',
+        path: paths.dashboard.appHome,
+        permission: 'config.view',
+        icon: <Iconify icon="solar:home-2-bold-duotone" />,
+        caption: 'Home’s blocks, recommendations, order',
       },
       {
         title: 'Invite cards',

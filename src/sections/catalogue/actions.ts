@@ -36,6 +36,27 @@ const coinPriceOf = (form: FormData): number | null => {
 };
 
 /**
+ * The other places a product is shown (D-127), from the form's one hidden
+ * JSON field. Absent — a form without the rows, like the quick edit — means
+ * "leave them as they are", which is why it is undefined and not [].
+ */
+const placesOf = (form: FormData): { category: string; subcategory: string | null }[] | undefined => {
+  if (!form.has('alsoIn')) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(text(form, 'alsoIn') || '[]');
+    if (!Array.isArray(parsed)) return undefined;
+    return parsed
+      .filter((place): place is { category: string; subcategory?: unknown } => typeof place?.category === 'string' && place.category !== '')
+      .map(place => ({
+        category: place.category,
+        subcategory: typeof place.subcategory === 'string' && place.subcategory !== '' ? place.subcategory : null,
+      }));
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * Creates an item, or rewrites the one with that slug.
  *
  * The slug is the id a basket line keys on, so it is fixed once the item
@@ -59,6 +80,7 @@ export async function saveItem(_previous: CatalogueActionState, form: FormData):
     mrp: paise(form, 'mrp') ?? null,
     category: text(form, 'category'),
     subcategory: text(form, 'subcategory') || null,
+    ...(placesOf(form) === undefined ? {} : { alsoIn: placesOf(form) }),
     // Empty means "follow the shop's own mode", which is a real choice and
     // not a missing one.
     paymentMode: mode === '' ? null : mode,
@@ -193,6 +215,43 @@ const failed = (value: unknown): value is { error: string } =>
  * hold would clear it. The slug is never in it — baskets and orders key on
  * it, so renaming one would orphan them.
  */
+const MAKER_KEYS = ['manufacturer', 'packer', 'importer', 'countryOfOrigin', 'genericName', 'netQuantity'] as const;
+
+/**
+ * The product's promises (D-130) from the form: extra days to ship, its
+ * own seller and return days (blank = the shop's, 0 = no return), its
+ * warranty and the maker's facts. Only what the form carries is sent.
+ */
+function promisesOf(form: FormData): { ok: Record<string, unknown> } | { error: string } {
+  const out: Record<string, unknown> = {};
+  if (form.has('handlingDays')) {
+    const raw = text(form, 'handlingDays');
+    const days = raw === '' ? 0 : Number(raw);
+    if (!Number.isInteger(days) || days < 0 || days > 60) return { error: 'Extra days to ship is a whole number from 0 to 60.' };
+    out.handlingDays = days;
+  }
+  if (form.has('returnDays')) {
+    const raw = text(form, 'returnDays');
+    const days = raw === '' ? null : Number(raw);
+    if (days !== null && (!Number.isInteger(days) || days < 0 || days > 365)) {
+      return { error: 'Return days is a whole number from 0 (no return) to 365 — or blank for the shop’s.' };
+    }
+    out.returnDays = days;
+  }
+  if (form.has('sellerName')) out.sellerName = text(form, 'sellerName') || null;
+  if (form.has('warrantySummary')) {
+    const summary = text(form, 'warrantySummary');
+    const details = text(form, 'warrantyDetails');
+    if (!summary && details) return { error: 'The warranty needs its one line too — “1 year manufacturer warranty”.' };
+    out.warranty = summary ? { summary, details: details || null } : null;
+  }
+  if (MAKER_KEYS.some(key => form.has(`maker.${key}`))) {
+    const info = Object.fromEntries(MAKER_KEYS.map(key => [key, text(form, `maker.${key}`) || null]));
+    out.manufacturerInfo = Object.values(info).some(Boolean) ? info : null;
+  }
+  return { ok: out };
+}
+
 export async function saveProduct(_previous: CatalogueActionState, form: FormData): Promise<CatalogueActionState> {
   const id = text(form, 'id');
   if (!id) return { error: 'Which item? The slug is missing.' };
@@ -209,6 +268,9 @@ export async function saveProduct(_previous: CatalogueActionState, form: FormDat
   const specs = records(form, 'specs', ['label', 'value']);
   if (failed(specs)) return { error: specs.error };
 
+  const promises = promisesOf(form);
+  if ('error' in promises) return { error: promises.error };
+
   const mode = text(form, 'paymentMode');
   const images = rows(form, 'images');
   const body: Record<string, unknown> = {
@@ -219,6 +281,7 @@ export async function saveProduct(_previous: CatalogueActionState, form: FormDat
     mrp: paise(form, 'mrp') ?? null,
     category: text(form, 'category'),
     subcategory: text(form, 'subcategory') || null,
+    ...(placesOf(form) === undefined ? {} : { alsoIn: placesOf(form) }),
     // Empty is a real choice: follow the shop's own mode.
     paymentMode: mode === '' ? null : mode,
     emoji: text(form, 'emoji') || undefined,
@@ -234,6 +297,7 @@ export async function saveProduct(_previous: CatalogueActionState, form: FormDat
     highlights,
     features,
     specs,
+    ...promises.ok,
     featured: form.getAll('featured').map(String).pop() === 'on',
     isDeal: form.getAll('isDeal').map(String).pop() === 'on',
     active: form.getAll('active').map(String).pop() === 'on',

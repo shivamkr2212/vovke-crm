@@ -22,6 +22,7 @@ import type { Categories, ItemInsight } from '@/src/lib/types';
 import { NoGatewayNotice, QuickEdit } from './item-forms';
 import { modeSource } from './payment-mode';
 import { ProductDelete, ProductForm } from './product-forms';
+import { AddFaqButton } from '../questions/forms';
 import { ReviewDelete, ReviewEdit } from '../reviews/review-forms';
 
 /**
@@ -139,6 +140,45 @@ export async function ProductDetailView({ itemId }: { itemId: string }) {
           </Typography>
         </Panel>
       )}
+
+      <Panel
+        title="On the product page"
+        subtitle="Who opened it in the app, and what they asked about it"
+        action={
+          <Stack direction="row" spacing={1}>
+            <AddFaqButton itemId={item.id} />
+            <LinkButton
+              href={`${paths.dashboard.questions}?state=all&itemId=${encodeURIComponent(item.id)}`}
+              size="small"
+              color="inherit"
+              variant="outlined"
+            >
+              Its questions
+            </LinkButton>
+          </Stack>
+        }
+      >
+        {insight.views && insight.questions ? (
+          <Kv
+            items={[
+              {
+                label: 'Opened by',
+                value: `${number(insight.views.members)} member(s)`,
+                hint: `${number(insight.views.views)} opens in the last year, signed in`,
+              },
+              {
+                label: 'Questions',
+                value: `${number(insight.questions.answered)} published · ${number(insight.questions.pending)} waiting`,
+                hint: insight.questions.rejected > 0 ? `${number(insight.questions.rejected)} not published` : undefined,
+              },
+            ]}
+          />
+        ) : (
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            Views and questions need the backend from 2026-12-05 or later (D-128).
+          </Typography>
+        )}
+      </Panel>
 
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 6 }}>

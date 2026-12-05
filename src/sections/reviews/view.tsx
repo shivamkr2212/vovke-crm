@@ -18,13 +18,15 @@ import { ago, decimal, number, percent } from '@/src/lib/format';
 import { paths } from '@/src/layout/paths';
 import type { Reviews } from '@/src/lib/types';
 
-import { ReviewDelete, ReviewEdit } from './review-forms';
+import { ReviewDelete, ReviewEdit, ReviewPhotos } from './review-forms';
 
 export type ReviewsQuery = {
   q: string;
   itemId: string;
   rating: string;
   verified: string;
+  /** any · with (has photos) · waiting (a photo waits for a verdict) — D-130. */
+  photos: string;
   sort: string;
   limit: number;
   offset: number;
@@ -63,6 +65,7 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
     itemId: query.itemId || undefined,
     rating: query.rating || undefined,
     verified: query.verified || 'any',
+    photos: query.photos || 'any',
     sort: query.sort,
     limit: query.limit,
     offset: query.offset,
@@ -71,6 +74,7 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
 
   const unhappy = summary.histogram.filter(row => row.rating <= 2).reduce((sum, row) => sum + row.reviews, 0);
   const verified = data.filter(row => row.verified).length;
+  const photosWaiting = reviews.photosWaiting ?? 0;
 
   return (
     <Stack spacing={3}>
@@ -104,11 +108,15 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Stat
-            label="Verified on this page"
-            value={number(verified)}
-            icon="solar:verified-check-bold-duotone"
-            goodDirection="none"
-            hint="had bought it when they wrote it"
+            label="Photos waiting"
+            value={number(photosWaiting)}
+            icon="solar:gallery-check-bold-duotone"
+            goodDirection="down"
+            hint={
+              photosWaiting > 0
+                ? 'members see them once published — filter “Photos: waiting”'
+                : `nothing to check · ${number(verified)} verified on this page`
+            }
           />
         </Grid>
       </Grid>
@@ -169,6 +177,17 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
             { value: 'no', label: 'Not verified' },
           ]}
           width={150}
+        />
+        <SelectFilter
+          label="Photos"
+          param="photos"
+          value={query.photos}
+          options={[
+            { value: 'any', label: 'With or without' },
+            { value: 'with', label: 'With photos' },
+            { value: 'waiting', label: 'Waiting for a verdict' },
+          ]}
+          width={180}
         />
         <SelectFilter
           label="Sort"
@@ -232,6 +251,7 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
                     signed {review.authorName}
                   </Label>
                 </Stack>
+                <ReviewPhotos reviewId={review.id} photos={review.photos ?? []} />
               </Stack>,
               <Stack key="item" spacing={0.25}>
                 <RowLink
@@ -260,7 +280,13 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
               </Stack>,
             ],
           }))}
-          empty={query.q || query.rating ? 'Nothing matches those filters.' : 'Nobody has written a review yet.'}
+          empty={
+            query.photos === 'waiting'
+              ? 'No photo is waiting for a verdict.'
+              : query.q || query.rating || query.photos !== 'any'
+                ? 'Nothing matches those filters.'
+                : 'Nobody has written a review yet.'
+          }
         />
         <OffsetPager total={reviews.total} offset={reviews.offset} limit={reviews.limit} />
       </Panel>

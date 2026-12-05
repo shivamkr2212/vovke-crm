@@ -646,6 +646,44 @@ export const sectionGuides: SectionGuide[] = [
     ],
   },
   {
+    pattern: '/dashboard/questions',
+    group: 'Shop',
+    title: 'Questions',
+    question: 'Who is waiting for an answer about a product?',
+    what:
+      'Questions members asked on the product pages, oldest waiting first. Nothing a member asks is public until it is answered here; answering publishes it under the product and sends the member a notification. The asker sees their own question while it waits.',
+    how: [
+      'Answer the waiting ones, oldest first. Fix the question’s wording before publishing if it carries a phone or order number.',
+      'Don’t publish spam, abuse, or an order problem — the member sees it marked “not published”; point order problems to Support.',
+      'Add a Q&A to put a common question on a product before anybody asks it.',
+    ],
+    writes: ['Answer or change an answer', 'Don’t publish', 'Delete', 'Add a Q&A'],
+    careful: [
+      'The first answer tells the member; changing it later does not tell them again.',
+      'A member may have three questions waiting on one product at once; a fourth is refused until one is answered.',
+    ],
+  },
+  {
+    pattern: '/dashboard/product-page',
+    group: 'Shop',
+    title: 'Product page',
+    question: 'What does the app show under a product, and in what order?',
+    what:
+      'The parts of the app’s product page under the photos, the price and the size picker: offer banners, the details, similar products, reviews, questions, promotion banners, more products for you, recommended for you and recently viewed. Their order, their switches and their headings, the figures they run on, and the banners themselves.',
+    how: [
+      'Add an offer banner for a deal or a coupon code, a promotion banner for a collection or a festival. With a picture (1200 × 480) the picture is the banner; without one, the title is drawn on a coloured card.',
+      'Aim a banner at departments, shelves or products by slug, or leave all three empty for every product. Give it a start and an end for a sale.',
+      'Move the parts with the arrows, switch one off, or rename a shelf’s heading, then Save layout.',
+      'Read the taps against the times shown to see which banners work.',
+    ],
+    writes: ['Add, edit, switch off or delete a banner', 'Save the layout', 'Save the figures'],
+    careful: [
+      'The details (description, features, product information) can be moved but not switched off.',
+      'A picture still on a banner cannot be deleted from Images until the banner stops using it.',
+      'Similar, more-for-you and recommended never show the same product twice on one page; recently viewed is per member and forgets after the days set here.',
+    ],
+  },
+  {
     pattern: '/dashboard/automations',
     group: 'Shop',
     title: 'Automations',
@@ -938,6 +976,26 @@ export const sectionGuides: SectionGuide[] = [
       'Prizes are step-derived, so nothing is credited while ⚙ coins.steps.enabled is off. The week still closes, the places are still frozen, and the member is still told — the coins simply do not move. The page says so at the top.',
       'A closed week is frozen with the tiers that were in force at close. Changing the ladder never re-pays a week that has already been paid.',
       'Leaderboard coins are exempt from the daily earning ceiling (RULES E8d): a weekly prize is a period reward, not daily earning.',
+    ],
+  },
+  {
+    pattern: '/dashboard/app-home',
+    group: 'System',
+    title: 'App home',
+    question: 'What does a member see on the app’s Home screen, and in what order?',
+    what:
+      'Home’s blocks top to bottom: today’s steps, the three figures, Saving for, the 7-day chart, the shortcuts, Your challenges, Recommended food, Water, Recommended products, the leaderboard place and the motivation line. The greeting, the step-counting prompt, the campaign banner and the invite cards always sit where they are and are not on this list.',
+    how: [
+      'Move a block with the arrows, switch one off, and press Save layout — the whole list is saved at once. The phone on the right shows the order before you save.',
+      'The four shelves — Your challenges, Recommended food, Recommended products and the leaderboard — take a heading of their own. Leave it empty for the default.',
+      'Recommended products are picked per member by the shop’s rules (what they buy from, what their coins cover, deals, featured) and Recommended food by the gap in their day, only foods that suit their diet. Their weights are under App config → commerce.recommend and nutrition.recommend.',
+      '“Back to default” puts the layout the app ships with back, and Home then follows the code’s order from there on.',
+    ],
+    writes: ['Change Home’s order, switches and headings', 'Put Home back to the default layout'],
+    careful: [
+      'This is every member’s Home at once. A block switched off is gone for everybody the next time they open the app.',
+      'A shelf with nothing in it for a member is left out on that phone by itself — no running challenge, no picks, or the day’s calories already met — so an empty shelf on one phone is not a fault.',
+      'Phones on an app version from before this page draw the old Home whatever is saved here; the layout reaches them with the update.',
     ],
   },
   {

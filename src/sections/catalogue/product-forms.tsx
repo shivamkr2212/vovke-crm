@@ -21,12 +21,22 @@ import { Label } from '@/src/components/label';
 import { LinkButton } from '@/src/components/ui/nav';
 import { number, rupees } from '@/src/lib/format';
 import { paths } from '@/src/layout/paths';
-import type { CatalogueItem, ShopCategory, ShopSettings } from '@/src/lib/types';
+import type { CatalogueItem, ManufacturerInfo, ShopCategory, ShopSettings } from '@/src/lib/types';
 
 import { deleteProduct, saveProduct, type CatalogueActionState } from './actions';
-import { PaymentModeField, PriceFields, ShelfFields } from './item-forms';
+import { AlsoInFields, PaymentModeField, PriceFields, ShelfFields } from './item-forms';
 
 const BADGES = ['', 'bestseller', 'popular', 'new_arrival', 'limited'] as const;
+
+/** The maker's facts (D-130), in the order a label prints them. */
+const MAKER_FIELDS: { key: keyof ManufacturerInfo; label: string; help: string; max: number; wide?: boolean }[] = [
+  { key: 'genericName', label: 'Generic name', help: 'Running shoes, Whey protein', max: 80 },
+  { key: 'netQuantity', label: 'Net quantity', help: '1 pair, 1 kg, 500 ml', max: 60 },
+  { key: 'countryOfOrigin', label: 'Country of origin', help: 'India', max: 60 },
+  { key: 'manufacturer', label: 'Manufactured by', help: 'Name and address', max: 300, wide: true },
+  { key: 'packer', label: 'Packed by', help: 'Name and address, if different', max: 300, wide: true },
+  { key: 'importer', label: 'Imported by', help: 'For an imported product', max: 300, wide: true },
+];
 
 /** `a | b` per line — how the record lists are typed and read back. */
 const asLines = (records: Record<string, string | undefined>[], fields: string[]): string =>
@@ -118,6 +128,7 @@ export function ProductForm({ item, shop, shelves }: { item: CatalogueItem; shop
           onSubcategory={setSubcategory}
           disabled={pending}
         />
+        <AlsoInFields shelves={shelves} initial={item.alsoIn ?? []} disabled={pending} />
 
         <Grid size={{ xs: 12, sm: 6 }}>
           <TextField select name="badge" label="Badge" size="small" fullWidth defaultValue={item.badge ?? ''} disabled={pending}>
@@ -229,6 +240,101 @@ export function ProductForm({ item, shop, shelves }: { item: CatalogueItem; shop
             helperText="One per line: Material | 100% Polyester"
           />
         </Grid>
+
+        <Grid size={12}>
+          <Typography variant="subtitle2">Delivery, returns and warranty</Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            What the product page’s “Delivery details” and “All details” say about this one. Blank follows the shop.
+          </Typography>
+        </Grid>
+        <Grid size={{ xs: 12, sm: 4 }}>
+          <TextField
+            name="sellerName"
+            label="Sold by"
+            size="small"
+            fullWidth
+            defaultValue={item.sellerName ?? ''}
+            placeholder={shop.sellerName ?? ''}
+            disabled={pending}
+            slotProps={{ htmlInput: { maxLength: 80 }, inputLabel: { shrink: true } }}
+            helperText={`Blank = the shop's seller${shop.sellerName ? ` (${shop.sellerName})` : ''}`}
+          />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 4 }}>
+          <TextField
+            name="returnDays"
+            label="Return days"
+            type="number"
+            size="small"
+            fullWidth
+            defaultValue={item.returnDays ?? ''}
+            placeholder={shop.returnWindowDays !== undefined ? String(shop.returnWindowDays) : ''}
+            disabled={pending}
+            slotProps={{ htmlInput: { min: 0, max: 365, step: 1 }, inputLabel: { shrink: true } }}
+            helperText={`Blank = the shop's${shop.returnWindowDays !== undefined ? ` ${shop.returnWindowDays} days` : ''}. 0 = No return`}
+          />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 4 }}>
+          <TextField
+            name="handlingDays"
+            label="Extra days to ship"
+            type="number"
+            size="small"
+            fullWidth
+            defaultValue={item.handlingDays ?? 0}
+            disabled={pending}
+            slotProps={{ htmlInput: { min: 0, max: 60, step: 1 } }}
+            helperText="Added to the delivery date — made to order, bulky"
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 4 }}>
+          <TextField
+            name="warrantySummary"
+            label="Warranty"
+            size="small"
+            fullWidth
+            defaultValue={item.warranty?.summary ?? ''}
+            disabled={pending}
+            slotProps={{ htmlInput: { maxLength: 80 } }}
+            helperText="1 year manufacturer warranty. Blank = none"
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 8 }}>
+          <TextField
+            name="warrantyDetails"
+            label="Warranty terms"
+            size="small"
+            fullWidth
+            multiline
+            minRows={1}
+            defaultValue={item.warranty?.details ?? ''}
+            disabled={pending}
+            slotProps={{ htmlInput: { maxLength: 1000 } }}
+            helperText="What it covers and how to claim — shown on All details"
+          />
+        </Grid>
+
+        <Grid size={12}>
+          <Typography variant="subtitle2">Manufacturer info</Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            The label facts on “All details”. Fill what applies; empty ones are not shown.
+          </Typography>
+        </Grid>
+        {MAKER_FIELDS.map(field => (
+          <Grid key={field.key} size={{ xs: 12, sm: field.wide ? 6 : 4 }}>
+            <TextField
+              name={`maker.${field.key}`}
+              label={field.label}
+              size="small"
+              fullWidth
+              multiline={field.wide}
+              defaultValue={item.manufacturerInfo?.[field.key] ?? ''}
+              disabled={pending}
+              slotProps={{ htmlInput: { maxLength: field.max } }}
+              helperText={field.help}
+            />
+          </Grid>
+        ))}
 
         <Grid size={{ xs: 6, sm: 3 }}>
           <TextField name="sort" label="Shelf order" type="number" size="small" fullWidth defaultValue={item.sort} disabled={pending} />

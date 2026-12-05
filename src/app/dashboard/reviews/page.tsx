@@ -30,6 +30,7 @@ async function Loader({ search }: { search: Promise<SearchParams> }) {
         itemId: readString(params, 'itemId'),
         rating: readEnum(params, 'rating', ['', '1', '2', '3', '4', '5'] as const, ''),
         verified: readEnum(params, 'verified', ['any', 'yes', 'no'] as const, 'any'),
+        photos: readEnum(params, 'photos', ['any', 'with', 'waiting'] as const, 'any'),
         sort: readEnum(params, 'sort', ['lowest', 'newest', 'oldest', 'highest'] as const, 'lowest'),
         limit: readNumber(params, 'limit', 25, 1, 100),
         offset: readNumber(params, 'offset', 0, 0, 100_000),

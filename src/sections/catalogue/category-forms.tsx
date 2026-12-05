@@ -22,18 +22,23 @@ import { Iconify } from '@/src/components/iconify/iconify';
 // `server-only` — and pulling that into a client component fails the build.
 import { DialogButton, DialogIconButton } from '@/src/components/ui/dialog-button';
 import { slugify } from '@/src/lib/slug';
-import type { ShopCategory, ShopSubcategory } from '@/src/lib/types';
+import type { ShopCategory, ShopDepartment, ShopSubcategory } from '@/src/lib/types';
 
 import {
+  applyStarterTree,
   createCategory,
+  createDepartment,
   createSubcategory,
   deleteCategory,
+  deleteDepartment,
   deleteSubcategory,
   moveItems,
   renameSubcategory,
   reorderCategory,
+  reorderDepartment,
   reorderSubcategory,
   updateCategory,
+  updateDepartment,
   updateSubcategory,
   type CategoryActionState,
 } from './category-actions';
@@ -59,6 +64,58 @@ function Said({ state }: { state: CategoryActionState }) {
 /** `shirt` → `Shirt`: the icon keys are single words, so this is the whole of it. */
 const iconLabel = (icon: string): string => icon.charAt(0).toUpperCase() + icon.slice(1);
 
+/** Which department a shelf hangs under. Empty is a real answer: the app lists it under "More". */
+function DepartmentSelect({
+  departments,
+  defaultValue,
+  disabled,
+}: {
+  departments: ShopDepartment[];
+  defaultValue: string | null;
+  disabled?: boolean;
+}) {
+  return (
+    <TextField
+      select
+      name="department"
+      label="Department"
+      size="small"
+      fullWidth
+      defaultValue={defaultValue ?? ''}
+      disabled={disabled}
+      helperText="Men, Women, Kids, Sports — the tab it shows under"
+    >
+      <MenuItem value="">— none (shows under More) —</MenuItem>
+      {departments.map(entry => (
+        <MenuItem key={entry.department} value={entry.department}>
+          {entry.name}
+          {entry.departmentActive ? '' : ' (off the app)'}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+}
+
+/**
+ * The photo on a tile: an image's name from the Images page, or a full
+ * address. The server turns a name into the address and refuses one the
+ * library does not have, so a typo is said here rather than drawn as a
+ * broken tile.
+ */
+function TileImageField({ defaultValue, disabled }: { defaultValue: string; disabled?: boolean }) {
+  return (
+    <TextField
+      name="imageUrl"
+      label="Tile photo"
+      size="small"
+      fullWidth
+      defaultValue={defaultValue}
+      disabled={disabled}
+      helperText="An image name from Images (e.g. men-clothing) or a full https:// address — empty draws the icon"
+    />
+  );
+}
+
 /**
  * A shelf, new or being rewritten.
  *
@@ -68,7 +125,18 @@ const iconLabel = (icon: string): string => icon.charAt(0).toUpperCase() + icon.
  * "Yoga & Pilates" expects — and still lets it be overridden, because the
  * derived one is occasionally not the one the links should carry.
  */
-export function CategoryForm({ shelf, icons }: { shelf?: ShopCategory; icons: string[] }) {
+export function CategoryForm({
+  shelf,
+  icons,
+  departments,
+  department,
+}: {
+  shelf?: ShopCategory;
+  icons: string[];
+  departments: ShopDepartment[];
+  /** The department a new shelf starts under — the one whose + was pressed. */
+  department?: string | null;
+}) {
   const [state, action, pending] = useActionState<CategoryActionState, FormData>(
     shelf ? updateCategory : createCategory,
     {},
@@ -114,10 +182,21 @@ export function CategoryForm({ shelf, icons }: { shelf?: ShopCategory; icons: st
               setSlug(event.target.value);
             }}
             disabled={pending || Boolean(shelf)}
-            helperText={shelf ? 'Fixed: every item carries it' : 'Written from the name; lowercase-with-hyphens'}
+            helperText={
+              shelf
+                ? 'Fixed: every item carries it'
+                : 'Written from the name; lowercase-with-hyphens — men-clothing, not clothing, when Women has one too'
+            }
           />
         </Grid>
 
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <DepartmentSelect
+            departments={departments}
+            defaultValue={shelf ? shelf.department : (department ?? departments[0]?.department ?? null)}
+            disabled={pending}
+          />
+        </Grid>
         <Grid size={{ xs: 12, sm: 6 }}>
           <TextField
             select
@@ -127,7 +206,7 @@ export function CategoryForm({ shelf, icons }: { shelf?: ShopCategory; icons: st
             fullWidth
             defaultValue={shelf?.icon ?? 'category'}
             disabled={pending}
-            helperText="The glyph the app draws it with"
+            helperText="Drawn where there is no photo"
           >
             {icons.map(icon => (
               <MenuItem key={icon} value={icon}>
@@ -155,6 +234,9 @@ export function CategoryForm({ shelf, icons }: { shelf?: ShopCategory; icons: st
           />
         </Grid>
 
+        <Grid size={12}>
+          <TileImageField defaultValue={shelf?.imageUrl ?? ''} disabled={pending} />
+        </Grid>
         <Grid size={12}>
           <TextField
             name="description"
@@ -223,7 +305,7 @@ export function CategoryDelete({ shelf, others }: { shelf: ShopCategory; others:
             <MenuItem value="">— nowhere —</MenuItem>
             {others.map(other => (
               <MenuItem key={other.category} value={other.category}>
-                {other.name} ({other.items})
+                {other.path} ({other.items})
               </MenuItem>
             ))}
           </TextField>
@@ -404,18 +486,28 @@ export function SubcategoryDelete({
 
 // ─── The buttons the shelf table hangs these on ────────────────────────────
 
-/** The one on top of the page. */
-export function AddCategoryButton({ icons }: { icons: string[] }) {
+/** The one on top of the page — or on a department's row, starting under it. */
+export function AddCategoryButton({
+  icons,
+  departments,
+  department,
+  label = 'Add a shelf',
+}: {
+  icons: string[];
+  departments: ShopDepartment[];
+  department?: string | null;
+  label?: string;
+}) {
   return (
     <DialogButton
-      label="Add a shelf"
+      label={label}
       icon="mingcute:add-line"
       variant="contained"
       color="primary"
       title="A new shelf"
       subtitle="The slug is what every item on it will carry, so it is typed once and then fixed."
     >
-      <CategoryForm icons={icons} />
+      <CategoryForm icons={icons} departments={departments} department={department} />
     </DialogButton>
   );
 }
@@ -539,35 +631,37 @@ export function CategoryRowActions({
   shelf,
   others,
   icons,
+  departments,
 }: {
   shelf: ShopCategory;
   others: ShopCategory[];
   icons: string[];
+  departments: ShopDepartment[];
 }) {
   return (
     <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
       <DialogIconButton
         icon="solar:pen-bold-duotone"
-        tooltip={`Edit ${shelf.name}`}
-        title={shelf.name}
+        tooltip={`Edit ${shelf.path}`}
+        title={shelf.path}
         subtitle={`The slug stays ${shelf.category} — every item carries it.`}
       >
-        <CategoryForm shelf={shelf} icons={icons} />
+        <CategoryForm shelf={shelf} icons={icons} departments={departments} />
       </DialogIconButton>
       <DialogIconButton
         icon="mingcute:add-line"
-        tooltip={`Add a subcategory to ${shelf.name}`}
+        tooltip={`Add a subcategory to ${shelf.path}`}
         color="primary"
-        title={`A subcategory of ${shelf.name}`}
+        title={`A subcategory of ${shelf.path}`}
         subtitle="What the item form's second dropdown offers."
       >
-        <SubcategoryEditForm category={shelf.category} categoryName={shelf.name} />
+        <SubcategoryEditForm category={shelf.category} categoryName={shelf.path} />
       </DialogIconButton>
       <DialogIconButton
         icon="solar:trash-bin-trash-bold-duotone"
-        tooltip={`Delete ${shelf.name}`}
+        tooltip={`Delete ${shelf.path}`}
         color="error"
-        title={`Delete ${shelf.name}`}
+        title={`Delete ${shelf.path}`}
         subtitle="Retiring it instead leaves every item where it is."
       >
         <CategoryDelete shelf={shelf} others={others} />
@@ -624,7 +718,7 @@ export function SubcategoryRowActions({
 export function SubcategoryForm({
   categories,
 }: {
-  categories: { category: string; subcategories: { name: string; items: number }[] }[];
+  categories: { category: string; path: string; subcategories: { name: string; items: number }[] }[];
 }) {
   const [state, action, pending] = useActionState<CategoryActionState, FormData>(renameSubcategory, {});
   const [category, setCategory] = useState(categories[0]?.category ?? '');
@@ -649,7 +743,7 @@ export function SubcategoryForm({
           >
             {categories.map(entry => (
               <MenuItem key={entry.category} value={entry.category}>
-                {entry.category}
+                {entry.path}
               </MenuItem>
             ))}
           </TextField>
@@ -747,7 +841,7 @@ export function MoveItemsForm({ categories }: { categories: ShopCategory[] }) {
             >
               {categories.map(entry => (
                 <MenuItem key={entry.category} value={entry.category}>
-                  {entry.name}
+                  {entry.path}
                 </MenuItem>
               ))}
             </TextField>
@@ -785,6 +879,325 @@ export function MoveItemsForm({ categories }: { categories: ShopCategory[] }) {
           startIcon={<Iconify icon="solar:arrow-right-bold-duotone" />}
         >
           Move them
+        </Button>
+      </Box>
+    </Stack>
+  );
+}
+
+// ─── The departments (D-127) ───────────────────────────────────────────────
+
+/**
+ * A department, new or being rewritten: Men, Women, Kids, Sports — the tabs
+ * across the top of the app's shop. Like a shelf, its slug is typed once:
+ * every shelf under it carries it.
+ */
+export function DepartmentForm({ department, icons }: { department?: ShopDepartment; icons: string[] }) {
+  const [state, action, pending] = useActionState<CategoryActionState, FormData>(
+    department ? updateDepartment : createDepartment,
+    {},
+  );
+  const [name, setName] = useState(department?.name ?? '');
+  const [slug, setSlug] = useState(department?.department ?? '');
+  const [slugTyped, setSlugTyped] = useState(Boolean(department));
+  const derived = slugTyped ? slug : slugify(name);
+
+  return (
+    <Stack component="form" action={action} spacing={2} sx={{ pt: 1 }}>
+      <Said state={state} />
+
+      <input type="hidden" name="active" value="off" />
+      {department && <input type="hidden" name="slug" value={department.department} />}
+
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, sm: 7 }}>
+          <TextField
+            name="name"
+            label="Name"
+            size="small"
+            fullWidth
+            required
+            value={name}
+            onChange={event => setName(event.target.value)}
+            disabled={pending}
+            helperText="The tab a member reads — Men, Women, Kids, Sports"
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 5 }}>
+          <TextField
+            {...(department ? {} : { name: 'slug' })}
+            label="Slug"
+            size="small"
+            fullWidth
+            value={derived}
+            onChange={event => {
+              setSlugTyped(true);
+              setSlug(event.target.value);
+            }}
+            disabled={pending || Boolean(department)}
+            helperText={department ? 'Fixed: its shelves carry it' : 'Written from the name'}
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <TextField
+            select
+            name="icon"
+            label="Icon"
+            size="small"
+            fullWidth
+            defaultValue={department?.icon ?? 'category'}
+            disabled={pending}
+            helperText="Drawn where there is no photo"
+          >
+            {icons.map(icon => (
+              <MenuItem key={icon} value={icon}>
+                {iconLabel(icon)}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Grid>
+        <Grid size={{ xs: 6, sm: 3 }}>
+          <TextField
+            name="sort"
+            label="Order"
+            type="number"
+            size="small"
+            fullWidth
+            defaultValue={department?.sort ?? ''}
+            disabled={pending}
+            helperText="Smallest first"
+          />
+        </Grid>
+        <Grid size={{ xs: 6, sm: 3 }}>
+          <FormControlLabel
+            control={<Switch name="active" defaultChecked={department?.departmentActive ?? true} disabled={pending} />}
+            label={<Typography variant="body2">On the app</Typography>}
+          />
+        </Grid>
+        <Grid size={12}>
+          <TileImageField defaultValue={department?.imageUrl ?? ''} disabled={pending} />
+        </Grid>
+        <Grid size={12}>
+          <TextField
+            name="description"
+            label="Description"
+            size="small"
+            fullWidth
+            defaultValue={department?.description ?? ''}
+            disabled={pending}
+            helperText="For the panel"
+          />
+        </Grid>
+        <Grid size={12}>
+          <TextField name="note" label="Note" size="small" fullWidth disabled={pending} helperText="Audit row" />
+        </Grid>
+      </Grid>
+
+      <Box>
+        <Button type="submit" variant="contained" loading={pending} startIcon={<Iconify icon="solar:diskette-bold-duotone" />}>
+          {department ? 'Save the department' : 'Add the department'}
+        </Button>
+      </Box>
+    </Stack>
+  );
+}
+
+/** Deleting a department: no item moves, only the question of where its shelves hang. */
+export function DepartmentDelete({ department, others }: { department: ShopDepartment; others: ShopDepartment[] }) {
+  const [state, action, pending] = useActionState<CategoryActionState, FormData>(deleteDepartment, {});
+
+  return (
+    <Stack component="form" action={action} spacing={2} sx={{ pt: 1 }}>
+      <Said state={state} />
+      <input type="hidden" name="slug" value={department.department} />
+
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        {department.shelves.length > 0
+          ? `${department.shelves.length} shel${department.shelves.length === 1 ? 'f hangs' : 'ves hang'} under ${department.name}. No product moves — the shelves go under the department picked here, or under none, where the app lists them as “More”.`
+          : `Nothing hangs under ${department.name}, so it can go.`}
+      </Typography>
+
+      <Grid container spacing={2}>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <TextField
+            select
+            name="moveTo"
+            label="Put its shelves under"
+            size="small"
+            fullWidth
+            defaultValue=""
+            disabled={pending || department.shelves.length === 0}
+          >
+            <MenuItem value="">— no department (More) —</MenuItem>
+            {others.map(other => (
+              <MenuItem key={other.department} value={other.department}>
+                {other.name}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <TextField
+            name="confirm"
+            label={`Type ${department.department}`}
+            size="small"
+            fullWidth
+            disabled={pending}
+            helperText="This cannot be undone"
+          />
+        </Grid>
+        <Grid size={12}>
+          <TextField name="note" label="Note" size="small" fullWidth disabled={pending} helperText="Audit row" />
+        </Grid>
+      </Grid>
+
+      <Box>
+        <Button
+          type="submit"
+          color="error"
+          variant="outlined"
+          loading={pending}
+          startIcon={<Iconify icon="solar:trash-bin-trash-bold-duotone" />}
+        >
+          Delete the department
+        </Button>
+      </Box>
+    </Stack>
+  );
+}
+
+export function AddDepartmentButton({ icons }: { icons: string[] }) {
+  return (
+    <DialogButton
+      label="Add a department"
+      icon="mingcute:add-line"
+      variant="outlined"
+      color="inherit"
+      title="A new department"
+      subtitle="A tab across the top of the app's shop. It shows once a shelf under it has items."
+    >
+      <DepartmentForm icons={icons} />
+    </DialogButton>
+  );
+}
+
+/** The two arrows along the row of departments. */
+export function DepartmentOrderActions({
+  department,
+  first,
+  last,
+}: {
+  department: ShopDepartment;
+  first: boolean;
+  last: boolean;
+}) {
+  return (
+    <Stack direction="row" spacing={0} sx={{ alignItems: 'center' }}>
+      <Nudge
+        action={reorderDepartment}
+        fields={{ slug: department.department }}
+        direction="up"
+        disabled={first}
+        what={department.name}
+      />
+      <Nudge
+        action={reorderDepartment}
+        fields={{ slug: department.department }}
+        direction="down"
+        disabled={last}
+        what={department.name}
+      />
+    </Stack>
+  );
+}
+
+export function DepartmentRowActions({
+  department,
+  others,
+  icons,
+  departments,
+}: {
+  department: ShopDepartment;
+  others: ShopDepartment[];
+  icons: string[];
+  departments: ShopDepartment[];
+}) {
+  return (
+    <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+      <DialogIconButton
+        icon="solar:pen-bold-duotone"
+        tooltip={`Edit ${department.name}`}
+        title={department.name}
+        subtitle={`The slug stays ${department.department} — its shelves carry it.`}
+      >
+        <DepartmentForm department={department} icons={icons} />
+      </DialogIconButton>
+      <DialogIconButton
+        icon="mingcute:add-line"
+        tooltip={`Add a shelf under ${department.name}`}
+        color="primary"
+        title={`A new shelf under ${department.name}`}
+        subtitle="The slug is what every item on it will carry, so it is typed once and then fixed."
+      >
+        <CategoryForm icons={icons} departments={departments} department={department.department} />
+      </DialogIconButton>
+      <DialogIconButton
+        icon="solar:trash-bin-trash-bold-duotone"
+        tooltip={`Delete ${department.name}`}
+        color="error"
+        title={`Delete ${department.name}`}
+        subtitle="Turning it off the app instead keeps it for later."
+      >
+        <DepartmentDelete department={department} others={others} />
+      </DialogIconButton>
+    </Stack>
+  );
+}
+
+/**
+ * "Load the standard structure": Men, Women, Kids, Sports, Nutrition and
+ * Tech & Wearables, each with the
+ * shelves and subcategories a sports shop starts from. Adds only what is
+ * missing, so pressing it on an arranged shop changes nothing of the
+ * operator's — and no product moves.
+ */
+export function StarterTreeButton() {
+  return (
+    <DialogButton
+      label="Load the standard structure"
+      icon="solar:layers-bold-duotone"
+      variant="outlined"
+      color="inherit"
+      title="The standard structure"
+      subtitle="Men · Women · Kids · Sports · Nutrition · Tech & Wearables, each with its shelves and subcategories."
+    >
+      <StarterTreeForm />
+    </DialogButton>
+  );
+}
+
+function StarterTreeForm() {
+  const [state, action, pending] = useActionState<CategoryActionState, FormData>(applyStarterTree, {});
+
+  return (
+    <Stack component="form" action={action} spacing={2} sx={{ pt: 1 }}>
+      <Said state={state} />
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        Adds what is missing of: <b>Men</b> (Clothing, Footwear, Accessories), <b>Women</b> (Clothing, Footwear,
+        Accessories), <b>Kids</b> (Clothing, Footwear, Sports &amp; Play), <b>Sports</b> (Running, Gym &amp; Fitness,
+        Yoga, Cycling, Swimming, Badminton, Cricket, Football, Hiking &amp; Trekking, Tennis, Table Tennis, Basketball,
+        Boxing &amp; MMA), <b>Nutrition</b> (Protein &amp; Supplements, Energy &amp; Hydration, Healthy Food) and{' '}
+        <b>Tech &amp; Wearables</b> (Smart Wearables, Sports Audio, Smart Fitness) — each with its subcategories, such as
+        Men › Clothing › T-shirts. A shelf you already have gets only the subcategories it is missing, added at the end.
+      </Typography>
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        Safe to press again: anything already here — even renamed — is left as it is, and no product moves. Empty
+        shelves stay hidden in the app until something is filed on them.
+      </Typography>
+      <TextField name="note" label="Note" size="small" fullWidth disabled={pending} helperText="Audit row" />
+      <Box>
+        <Button type="submit" variant="contained" loading={pending} startIcon={<Iconify icon="solar:layers-bold-duotone" />}>
+          Add the missing parts
         </Button>
       </Box>
     </Stack>

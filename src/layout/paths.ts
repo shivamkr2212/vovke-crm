@@ -97,6 +97,10 @@ export const paths = {
     baskets: `${ROOTS.DASHBOARD}/baskets`,
     /** What members wrote on the product pages (RULES R15). */
     reviews: `${ROOTS.DASHBOARD}/reviews`,
+    /** Questions members asked on the product pages, and the team's answers (RULES R22). */
+    questions: `${ROOTS.DASHBOARD}/questions`,
+    /** The app's product page: its parts, their order, the banners on it (RULES R21). */
+    productPage: `${ROOTS.DASHBOARD}/product-page`,
     /** The challenge board: what each one pays and what it has paid (RULES C1–C5). */
     challenges: `${ROOTS.DASHBOARD}/challenges`,
     /** The badge shelf, who holds each one and what unlocks it (RULES C7). */
@@ -120,6 +124,8 @@ export const paths = {
     releases: `${ROOTS.DASHBOARD}/releases`,
     /** The launcher icon phones show: everyday, festive, scheduled (RULES DV13). */
     appIcon: `${ROOTS.DASHBOARD}/app-icon`,
+    /** The app's Home screen: which blocks, in what order, under which headings (RULES P23). */
+    appHome: `${ROOTS.DASHBOARD}/app-home`,
     /** Maintenance mode: the switch, its words, and the testers who carry on (RULES DV14). */
     maintenance: `${ROOTS.DASHBOARD}/maintenance`,
     /** What the app has told everybody, and what became of it. */

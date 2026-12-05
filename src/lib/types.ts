@@ -1488,6 +1488,8 @@ export interface CatalogueItem {
   coinPriceSet: boolean;
   category: string;
   subcategory: string | null;
+  /** The other places it is listed besides its own shelf (D-127): a tee filed on Men › Clothing, shown on Women too. */
+  alsoIn: ShopPlacement[];
   /** Its own mode, or null to follow the shop's. */
   paymentMode: PaidWith | null;
   /** The mode in force: its own or the shop's — coins for everything while there is no payment gateway (D-109). */
@@ -1505,6 +1507,15 @@ export interface CatalogueItem {
   highlights: { icon?: string; label: string; value: string }[];
   features: { icon?: string; title: string; caption: string }[];
   specs: { icon?: string; label: string; value: string }[];
+  /**
+   * The promises around it (D-130). Absent on an API from before then.
+   * `returnDays` null follows the shop's window; 0 is "No return".
+   */
+  handlingDays?: number;
+  sellerName?: string | null;
+  returnDays?: number | null;
+  warranty?: { summary: string; details: string | null } | null;
+  manufacturerInfo?: ManufacturerInfo | null;
   popularity: number;
   rating: { average: number; count: number };
   stock: { onHand: number; lowStockAt: number; low: boolean; out: boolean };
@@ -1526,6 +1537,19 @@ export interface ShopSettings {
   coinShareMin: number;
   coinShareMax: number;
   currency: string;
+  /** What a product with no figure of its own promises (D-130). Absent on an older API. */
+  returnWindowDays?: number;
+  sellerName?: string;
+}
+
+/** The maker's facts a product's "All details" shows (D-130). Every one may be empty. */
+export interface ManufacturerInfo {
+  manufacturer: string | null;
+  packer: string | null;
+  importer: string | null;
+  countryOfOrigin: string | null;
+  genericName: string | null;
+  netQuantity: string | null;
 }
 
 export interface Catalogue {
@@ -1865,6 +1889,10 @@ export interface ItemInsight {
     after: unknown;
     at: string | null;
   }[];
+  /** Product-page opens by signed-in members over the last year (D-128). Absent from an older API. */
+  views?: { members: number; views: number };
+  /** Questions asked on the product page, by where they stand (D-128). Absent from an older API. */
+  questions?: { pending: number; answered: number; rejected: number };
 }
 
 export interface ItemDeleteResult {
@@ -1902,6 +1930,14 @@ export interface ShopSubcategory extends ShelfMeasure {
   sort: number;
   /** A retired subcategory is off the app's chips; its items stay where they are. */
   subActive: boolean;
+  /** Items filed elsewhere and also listed under this one; the measures are of what is filed here. */
+  alsoListed: number;
+}
+
+/** One place an item is listed: a shelf, and optionally one of its subcategories (D-127). */
+export interface ShopPlacement {
+  category: string;
+  subcategory: string | null;
 }
 
 export interface ShopCategory extends ShelfMeasure {
@@ -1915,8 +1951,34 @@ export interface ShopCategory extends ShelfMeasure {
   sort: number;
   /** A retired shelf is off the app altogether. */
   shelfActive: boolean;
+  /** The department it hangs under — Men, Women, Kids, Sports — or null: the app lists it under "More" (D-127). */
+  department: string | null;
+  /** "Men › Clothing": how a dropdown tells three shelves called Clothing apart. */
+  path: string;
+  /** The tile's photo; null draws the icon. */
+  imageUrl: string | null;
+  /** Items filed elsewhere and also listed here; the measures are of what is filed here. */
+  alsoListed: number;
   subcategories: ShopSubcategory[];
   unfiled: number;
+}
+
+/**
+ * The top of the shop's tree — Men, Women, Kids, Sports (D-127). Nothing is
+ * filed on a department: its measures are of every item listed on any of
+ * its shelves, each counted once.
+ */
+export interface ShopDepartment extends ShelfMeasure {
+  department: string;
+  name: string;
+  description: string;
+  icon: string;
+  imageUrl: string | null;
+  sort: number;
+  /** A retired department is off the app; its shelves read as "More" there. */
+  departmentActive: boolean;
+  /** Its shelves' slugs, in the order the app draws them. */
+  shelves: string[];
 }
 
 export interface Categories {
@@ -1924,7 +1986,21 @@ export interface Categories {
   icons: string[];
   shop: ShopSettings;
   totals: ShelfMeasure;
+  departments: ShopDepartment[];
+  /** Shelves under no department. */
+  unplaced: string[];
   data: ShopCategory[];
+}
+
+export interface DepartmentDeleteResult extends Categories {
+  deleted: true;
+  /** Shelves that moved as it went. */
+  moved: number;
+  movedTo: string | null;
+}
+
+export interface StarterTreeResult extends Categories {
+  created: { departments: number; shelves: number; subcategories: number };
 }
 
 export interface CategoryResult extends Categories {
@@ -2179,8 +2255,22 @@ export interface ReviewRow {
   verified: boolean;
   /** They hold an order for it now — which a refund can change. */
   stillHoldsAnOrder: boolean;
+  /**
+   * Its photos, whatever their verdict (D-130). A rejected one's bytes are
+   * deleted, so it has no address. Absent on an older API.
+   */
+  photos?: ReviewPhotoRow[];
   createdAt: string | null;
   updatedAt: string | null;
+}
+
+export type ReviewPhotoStatus = 'approved' | 'pending' | 'rejected';
+
+export interface ReviewPhotoRow {
+  id: string;
+  status: ReviewPhotoStatus;
+  url: string | null;
+  at: string | null;
 }
 
 export interface Reviews {
@@ -2188,7 +2278,19 @@ export interface Reviews {
   offset: number;
   limit: number;
   summary: { reviews: number; average: number; histogram: { rating: number; reviews: number }[] };
+  /** Photos waiting for a verdict, across every review (D-130). */
+  photosWaiting?: number;
   data: ReviewRow[];
+}
+
+/** `POST /admin/shop/reviews/:id/photos/:photoId` */
+export interface ReviewPhotoVerdictResult {
+  id: string;
+  itemId: string;
+  photoId: string;
+  status: ReviewPhotoStatus;
+  changed: boolean;
+  photosWaiting: number;
 }
 
 /** `PUT /admin/shop/reviews/:id` */
@@ -3343,4 +3445,95 @@ export interface PopupExplain {
   checks: PopupCheck[];
   wouldShow: boolean;
   note: string;
+}
+
+// ─── Product page: banners and questions (RULES R21, R22, D-128) ───────────
+
+export type BannerKind = 'offer' | 'promotion' | 'ad';
+/** Where a sponsored product shows (D-130). */
+export type AdPlacement = 'shop' | 'browse' | 'search' | 'product';
+export type BannerTone = 'brand' | 'accent' | 'success' | 'dark';
+export type BannerState = 'live' | 'scheduled' | 'off' | 'ended';
+
+/** One banner on the product pages, as `GET /admin/shop/banners` lists it. */
+export interface ProductBanner {
+  id: string;
+  /** Only the team sees it. */
+  name: string;
+  kind: BannerKind;
+  enabled: boolean;
+  state: BannerState;
+  priority: number;
+  imageUrl: string | null;
+  title: string | null;
+  subtitle: string | null;
+  ctaLabel: string | null;
+  couponCode: string | null;
+  link: string | null;
+  tone: BannerTone;
+  /** Aimed at these; all three empty = every product. */
+  departments: string[];
+  categories: string[];
+  items: string[];
+  startsAt: string | null;
+  endsAt: string | null;
+  /** An ad's product (D-130); null on a banner. */
+  itemId?: string | null;
+  /** Where an ad shows; empty on a banner. */
+  placements?: AdPlacement[];
+  /** The advertised product as it is now — an ad for one off sale or sold out is not shown. */
+  item?: { id: string; title: string; emoji: string | null; image: string | null; active: boolean; inStock: boolean } | null;
+  /** Product pages handed the banner. */
+  shown: number;
+  taps: number;
+  /** Taps per page shown, 0–1. */
+  tapRate: number;
+  createdBy: string | null;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+export interface ProductBanners {
+  data: ProductBanner[];
+  totals: { live: number; offers: number; promotions: number; ads?: number; shown: number; taps: number };
+}
+
+export interface ProductBannerResult extends ProductBanners {
+  banner: ProductBanner;
+}
+
+export type QuestionState = 'pending' | 'answered' | 'rejected';
+
+/** One question in the queue (`GET /admin/shop/questions`). */
+export interface ProductQuestion {
+  id: string;
+  item: { id: string; title: string; emoji: string | null; active: boolean };
+  /** Null for a question the team wrote itself. */
+  member: ShopMember | null;
+  authorName: string;
+  question: string;
+  status: QuestionState;
+  answer: string | null;
+  answeredBy: string | null;
+  answeredAt: string | null;
+  answeredByStaff: string | null;
+  askedAt: string;
+  updatedAt: string;
+}
+
+export interface ProductQuestions {
+  total: number;
+  offset: number;
+  limit: number;
+  counts: { pending: number; answered: number; rejected: number };
+  data: ProductQuestion[];
+}
+
+export interface QuestionAnswerResult {
+  id: string;
+  answered: true;
+  /** The first answer — which published it. */
+  first: boolean;
+  /** The asker was sent a notification. */
+  told: boolean;
 }

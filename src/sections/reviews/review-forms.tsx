@@ -7,16 +7,20 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 
 import { Iconify } from '@/src/components/iconify/iconify';
+import { Label } from '@/src/components/label';
 import { DialogIconButton } from '@/src/components/ui/dialog-button';
+import type { ReviewPhotoRow } from '@/src/lib/types';
 
-import { deleteReview, editReview, type ReviewActionState } from './actions';
+import { deleteReview, editReview, judgeReviewPhoto, type ReviewActionState } from './actions';
 
 type EditableReview = { id: string; rating: number; title: string | null; body: string; verified: boolean };
 
@@ -161,6 +165,98 @@ export function ReviewDelete({ id, compact = false }: { id: string; compact?: bo
           Remove
         </Button>
       </Stack>
+    </Stack>
+  );
+}
+
+const PHOTO_STATE = {
+  approved: { color: 'success', label: 'published' },
+  pending: { color: 'warning', label: 'waiting' },
+  rejected: { color: 'error', label: 'rejected' },
+} as const;
+
+function PhotoVerdictButton({
+  reviewId,
+  photoId,
+  status,
+}: {
+  reviewId: string;
+  photoId: string;
+  status: 'approved' | 'rejected';
+}) {
+  const [state, action, pending] = useActionState<ReviewActionState, FormData>(judgeReviewPhoto, {});
+  const approve = status === 'approved';
+  return (
+    <form action={action}>
+      <input type="hidden" name="reviewId" value={reviewId} />
+      <input type="hidden" name="photoId" value={photoId} />
+      <input type="hidden" name="status" value={status} />
+      <Tooltip title={state.error ?? state.ok ?? (approve ? 'Publish it' : 'Reject — deletes the photo')}>
+        <span>
+          <IconButton
+            type="submit"
+            size="small"
+            disabled={pending}
+            color={state.error ? 'error' : approve ? 'success' : 'error'}
+            aria-label={approve ? 'Publish this photo' : 'Reject this photo'}
+          >
+            <Iconify icon={approve ? 'solar:check-circle-bold-duotone' : 'solar:close-circle-bold-duotone'} />
+          </IconButton>
+        </span>
+      </Tooltip>
+    </form>
+  );
+}
+
+/**
+ * A review's photos (D-130), each with its verdict: a waiting one can be
+ * published or rejected, a published one can still be taken down, and a
+ * rejected one is gone — only its row is kept, so the writer is told.
+ */
+export function ReviewPhotos({ reviewId, photos }: { reviewId: string; photos: ReviewPhotoRow[] }) {
+  if (photos.length === 0) return null;
+  return (
+    <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
+      {photos.map(photo => (
+        <Stack key={photo.id} spacing={0.25} sx={{ alignItems: 'center' }}>
+          <Box
+            component={photo.url ? 'a' : 'div'}
+            {...(photo.url ? { href: photo.url, target: '_blank', rel: 'noreferrer' } : {})}
+            sx={{
+              width: 72,
+              height: 72,
+              borderRadius: 1,
+              overflow: 'hidden',
+              bgcolor: 'background.neutral',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              border: 2,
+              borderColor: photo.status === 'pending' ? 'warning.main' : 'transparent',
+            }}
+          >
+            {photo.url ? (
+              <Box
+                component="img"
+                src={photo.url}
+                alt="Review photo"
+                sx={{ width: 1, height: 1, objectFit: 'cover' }}
+              />
+            ) : (
+              <Iconify icon="solar:gallery-remove-bold-duotone" width={28} sx={{ color: 'text.disabled' }} />
+            )}
+          </Box>
+          <Label color={PHOTO_STATE[photo.status].color} variant="soft">
+            {PHOTO_STATE[photo.status].label}
+          </Label>
+          {photo.status !== 'rejected' && (
+            <Stack direction="row">
+              {photo.status === 'pending' && <PhotoVerdictButton reviewId={reviewId} photoId={photo.id} status="approved" />}
+              <PhotoVerdictButton reviewId={reviewId} photoId={photo.id} status="rejected" />
+            </Stack>
+          )}
+        </Stack>
+      ))}
     </Stack>
   );
 }

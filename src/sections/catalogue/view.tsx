@@ -28,6 +28,8 @@ import { modeSource, moneyOff } from './payment-mode';
 
 export type CatalogueQuery = {
   q: string;
+  /** Men, Women, Kids, Sports (D-127): everything listed on any of its shelves. */
+  department: string;
   category: string;
   paymentMode: string;
   state: string;
@@ -56,6 +58,7 @@ export async function CatalogueView({ query }: { query: CatalogueQuery }) {
   const [catalogue, categories] = await Promise.all([
     adminGet<Catalogue>('/admin/shop/items', {
       q: query.q,
+      department: query.department || undefined,
       category: query.category || undefined,
       paymentMode: query.paymentMode || undefined,
       state: query.state || 'any',
@@ -67,7 +70,9 @@ export async function CatalogueView({ query }: { query: CatalogueQuery }) {
   ]);
   const { shop, data } = catalogue;
   const shelves = categories.data;
-  const nameOf = (slug: string) => shelves.find(shelf => shelf.category === slug)?.name ?? slug;
+  // "Men › Clothing", since Men, Women and Kids each have a Clothing.
+  const nameOf = (slug: string) => shelves.find(shelf => shelf.category === slug)?.path ?? slug;
+  const departments = categories.departments;
 
   const out = data.filter(item => item.stock.out).length;
   const low = data.filter(item => item.stock.low).length;
@@ -80,7 +85,7 @@ export async function CatalogueView({ query }: { query: CatalogueQuery }) {
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: 1 }}>
         <NewProductButton shop={shop} shelves={shelves} />
         <ImportProductsButton />
-        <AddCategoryButton icons={categories.icons} />
+        <AddCategoryButton icons={categories.icons} departments={departments} />
         <LinkButton href={paths.dashboard.categories} size="small" color="inherit" variant="outlined">
           Shelves &amp; subcategories
         </LinkButton>
@@ -127,15 +132,29 @@ export async function CatalogueView({ query }: { query: CatalogueQuery }) {
 
       <FilterBar>
         <SearchFilter value={query.q} placeholder="Title, slug or tag" />
+        {departments.length > 0 && (
+          <SelectFilter
+            label="Department"
+            param="department"
+            value={query.department}
+            options={[
+              { value: '', label: 'Every department' },
+              ...departments.map(entry => ({ value: entry.department, label: `${entry.name} (${entry.items})` })),
+            ]}
+            width={170}
+          />
+        )}
         <SelectFilter
           label="Category"
           param="category"
           value={query.category}
           options={[
             { value: '', label: 'Every category' },
-            ...shelves.map(shelf => ({ value: shelf.category, label: `${shelf.name} (${shelf.items})` })),
+            ...shelves
+              .filter(shelf => !query.department || shelf.department === query.department)
+              .map(shelf => ({ value: shelf.category, label: `${shelf.path} (${shelf.items + shelf.alsoListed})` })),
           ]}
-          width={180}
+          width={220}
         />
         <SelectFilter
           label="Paid with"
@@ -212,8 +231,13 @@ export async function CatalogueView({ query }: { query: CatalogueQuery }) {
                 <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5 }}>
                   <Label color="default" variant="soft">
                     {nameOf(item.category)}
-                    {item.subcategory ? ` · ${item.subcategory}` : ''}
+                    {item.subcategory ? ` › ${item.subcategory}` : ''}
                   </Label>
+                  {item.alsoIn.length > 0 && (
+                    <Label color="default" variant="outlined">
+                      +{item.alsoIn.length} more place{item.alsoIn.length === 1 ? '' : 's'}
+                    </Label>
+                  )}
                   {item.badge && (
                     <Label color="info" variant="soft">
                       {item.badge.replace(/_/g, ' ')}
@@ -275,7 +299,9 @@ export async function CatalogueView({ query }: { query: CatalogueQuery }) {
               <QuickEdit key="edit" item={item} shop={shop} />,
             ],
           }))}
-          empty={query.q || query.category || query.paymentMode ? 'Nothing matches those filters.' : 'The shelf is empty.'}
+          empty={
+            query.q || query.department || query.category || query.paymentMode ? 'Nothing matches those filters.' : 'The shelf is empty.'
+          }
         />
         <OffsetPager total={catalogue.total} offset={catalogue.offset} limit={catalogue.limit} />
       </Panel>

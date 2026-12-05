@@ -7,6 +7,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
@@ -21,7 +22,7 @@ import { Label } from '@/src/components/label';
 import { DialogButton } from '@/src/components/ui/dialog-button';
 import { coins, number, rupees } from '@/src/lib/format';
 import { slugify } from '@/src/lib/slug';
-import type { CatalogueItem, PaidWith, ShopCategory, ShopSettings } from '@/src/lib/types';
+import type { CatalogueItem, PaidWith, ShopCategory, ShopPlacement, ShopSettings } from '@/src/lib/types';
 
 import { patchItem, retireItem, saveItem, setStock, type CatalogueActionState } from './actions';
 import { moneyOff, needsGateway } from './payment-mode';
@@ -158,7 +159,7 @@ export function ShelfFields({
         >
           {shelves.map(entry => (
             <MenuItem key={entry.category} value={entry.category}>
-              {entry.name}
+              {entry.path}
             </MenuItem>
           ))}
         </TextField>
@@ -186,6 +187,101 @@ export function ShelfFields({
         </TextField>
       </Grid>
     </>
+  );
+}
+
+/**
+ * The other places a product is shown (D-127).
+ *
+ * A product is filed on one shelf — that is where its stock and sales are
+ * counted — and may be listed on up to ten more: a plain tee filed on
+ * Men › Clothing › T-shirts is also shown on Women › Clothing › T-shirts &
+ * Tops. The rows travel as one hidden JSON field; the server checks every
+ * place, tidies the spelling of a subcategory and drops the product's own.
+ */
+export function AlsoInFields({
+  shelves,
+  initial,
+  disabled,
+}: {
+  shelves: ShopCategory[];
+  initial: ShopPlacement[];
+  disabled?: boolean;
+}) {
+  const [places, setPlaces] = useState<ShopPlacement[]>(initial);
+  const change = (index: number, next: ShopPlacement) =>
+    setPlaces(current => current.map((place, at) => (at === index ? next : place)));
+
+  return (
+    <Grid size={12}>
+      <input type="hidden" name="alsoIn" value={JSON.stringify(places.filter(place => place.category))} />
+      <Stack spacing={1}>
+        <Box>
+          <Typography variant="subtitle2">Also show in</Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            Filed on the shelf above; shown on these too — e.g. a unisex tee on both Men › Clothing › T-shirts and Women ›
+            Clothing › T-shirts &amp; Tops. Stock and sales stay counted on its own shelf.
+          </Typography>
+        </Box>
+        {places.map((place, index) => {
+          const shelf = shelves.find(entry => entry.category === place.category);
+          return (
+            <Stack key={index} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+              <TextField
+                select
+                label="Shelf"
+                size="small"
+                sx={{ flex: 1 }}
+                value={shelf ? place.category : ''}
+                onChange={event => change(index, { category: event.target.value, subcategory: null })}
+                disabled={disabled}
+              >
+                {shelves.map(entry => (
+                  <MenuItem key={entry.category} value={entry.category}>
+                    {entry.path}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                select
+                label="Subcategory"
+                size="small"
+                sx={{ flex: 1 }}
+                value={shelf?.subcategories.some(sub => sub.name === place.subcategory) ? place.subcategory : ''}
+                onChange={event => change(index, { ...place, subcategory: event.target.value || null })}
+                disabled={disabled || !shelf}
+              >
+                <MenuItem value="">— the whole shelf —</MenuItem>
+                {(shelf?.subcategories ?? []).map(sub => (
+                  <MenuItem key={sub.name} value={sub.name}>
+                    {sub.name}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <IconButton
+                aria-label="Remove this place"
+                onClick={() => setPlaces(current => current.filter((_, at) => at !== index))}
+                disabled={disabled}
+              >
+                <Iconify icon="solar:trash-bin-trash-bold-duotone" />
+              </IconButton>
+            </Stack>
+          );
+        })}
+        <Box>
+          <Button
+            size="small"
+            color="inherit"
+            variant="outlined"
+            startIcon={<Iconify icon="mingcute:add-line" />}
+            onClick={() => setPlaces(current => [...current, { category: '', subcategory: null }])}
+            disabled={disabled || places.length >= 10}
+          >
+            Add a place
+          </Button>
+        </Box>
+      </Stack>
+    </Grid>
   );
 }
 
@@ -371,6 +467,7 @@ export function ItemForm({ shop, shelves, item }: { shop: ShopSettings; shelves:
           onSubcategory={setSubcategory}
           disabled={pending}
         />
+        <AlsoInFields shelves={shelves} initial={item?.alsoIn ?? []} disabled={pending} />
 
         <Grid size={{ xs: 12, sm: 4 }}>
           <TextField select name="badge" label="Badge" size="small" fullWidth defaultValue={item?.badge ?? ''} disabled={pending}>

@@ -27,6 +27,7 @@ async function Loader({ search }: { search: Promise<SearchParams> }) {
     <CatalogueView
       query={{
         q: readString(params, 'q'),
+        department: readString(params, 'department').slice(0, 40),
         // A slug, not a fixed list: the shelves are rows an operator
         // writes, and an unknown one asks the API for an empty shelf
         // rather than a 400.
