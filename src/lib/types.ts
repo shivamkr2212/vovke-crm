@@ -506,6 +506,73 @@ export interface FleetReport {
   }[];
 }
 
+// ─── GET /admin/ota (D-131) ────────────────────────────────────────────────
+
+export type OtaPlatform = 'android' | 'ios';
+export type OtaReleaseRef = { id: string; message: string | null; createdAt: string; bundleId: string };
+
+export interface OtaFailures {
+  failedUpdates: number;
+  failedInstallations: number;
+  downloads: number;
+  patchDownloads: number;
+  patchFallbacks: number;
+  checkFailures: number | null;
+  breakdown: { stage: string; reason: string; events: number }[];
+}
+
+export interface OtaReport {
+  /** False when the API has no Firebase credential: nothing could be read. */
+  configured: boolean;
+  /** Why Hot Updater's figures are missing, when reading them failed. */
+  problem: string | null;
+  channel: string;
+  days: number;
+  measuredAt: string;
+  platforms: {
+    platform: OtaPlatform;
+    latest: OtaReleaseRef | null;
+    installs: number;
+    onLatest: number;
+    onOlder: number;
+    onBuiltIn: number;
+    failures: OtaFailures | null;
+  }[];
+  releases: {
+    id: string;
+    platform: OtaPlatform;
+    bundleId: string;
+    message: string | null;
+    createdAt: string;
+    enabled: boolean;
+    forced: boolean;
+    rolloutPercent: number;
+    commit: string | null;
+    latest: boolean;
+    downloads: number;
+    applies: number;
+    failedLaunches: number;
+    running: number;
+  }[];
+  members: {
+    total: number;
+    behind: number;
+    rows: {
+      deviceId: string;
+      userId: string;
+      name: string | null;
+      email: string | null;
+      platform: OtaPlatform;
+      model: string | null;
+      appVersion: string | null;
+      bundleId: string | null;
+      release: OtaReleaseRef | null;
+      onLatest: boolean;
+      lastSeenAt: string | null;
+    }[];
+  };
+}
+
 // ─── GET /admin/activity/shadow ────────────────────────────────────────────
 
 export interface ShadowReport {

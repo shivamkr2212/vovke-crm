@@ -1272,6 +1272,26 @@ export const sectionGuides: SectionGuide[] = [
     ],
   },
   {
+    pattern: '/dashboard/ota',
+    group: 'Decide',
+    title: 'OTA updates',
+    question: 'Did the update we sent reach the phones, and who is still on an old one?',
+    what:
+      'Every over-the-air update sent with hot-updater deploy, beside what phones reported about it: how many downloaded it, how many are running it, how many crashed on it and went back to the one before, and why downloads failed. The figures are Hot Updater\'s own, read from its Firebase project; the list of members comes from this server, because every request says which update the app is running.',
+    how: [
+      'Start with the platform cards: the newest update for Android and iOS, and how many phones that checked in are on it, on an older one, or still on the build from the store.',
+      'Read the updates table for the one you just sent. Downloads that never become applies are phones that have it but have not reopened the app yet; crashes that rolled back are the number that decides whether to switch an update off.',
+      'Open a member from the list below to see their phone. Members appear there by the bundle their app last told this server it runs.',
+    ],
+    writes: [],
+    careful: [
+      'This page only reads. Sending, switching off or rolling back an update is done with the hot-updater command on a developer\'s machine, or its console.',
+      'A phone downloads an update in the background and only starts running it when the app is opened again (or after ten minutes away), so "downloaded" runs ahead of "running" for a while after every send.',
+      'Hot Updater counts installations, not members. Its figures are for phones that checked for updates in the window; the member list is for phones that called this server in it — the two can differ by a few.',
+      'Behind is measured against the newest update for the platform. Once an older store build is still in use, its phones can only take updates made for that build and show as behind although they are as new as they can be.',
+    ],
+  },
+  {
     pattern: '/dashboard/app-icon',
     group: 'Decide',
     title: 'App icon',

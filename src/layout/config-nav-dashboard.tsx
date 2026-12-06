@@ -387,6 +387,13 @@ export const navData: NavGroupData[] = [
         caption: 'Builds and the update wall',
       },
       {
+        title: 'OTA updates',
+        path: paths.dashboard.ota,
+        permission: 'releases.view',
+        icon: <Iconify icon="solar:refresh-circle-bold-duotone" />,
+        caption: 'How each update went, who is behind',
+      },
+      {
         title: 'App icon',
         path: paths.dashboard.appIcon,
         permission: 'appicon.view',

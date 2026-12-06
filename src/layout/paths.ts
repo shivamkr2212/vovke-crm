@@ -122,6 +122,8 @@ export const paths = {
     leaderboard: `${ROOTS.DASHBOARD}/leaderboard`,
     /** Releases, and the line below which a build is refused (RULES DV12). */
     releases: `${ROOTS.DASHBOARD}/releases`,
+    /** How each over-the-air update went, and who is behind (D-131). */
+    ota: `${ROOTS.DASHBOARD}/ota`,
     /** The launcher icon phones show: everyday, festive, scheduled (RULES DV13). */
     appIcon: `${ROOTS.DASHBOARD}/app-icon`,
     /** The app's Home screen: which blocks, in what order, under which headings (RULES P23). */
