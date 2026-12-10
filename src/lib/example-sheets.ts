@@ -205,6 +205,27 @@ const PRODUCT_COLUMNS: Column[] = [
     values: ['Steel #c0c7d0 | Black #111111', '', 'Black #111111', '', ''],
   },
   {
+    header: 'Key facts',
+    width: 32,
+    needed: 'No',
+    note: 'The short facts beside the price on the product page, one per line as Label | Value — “Material | Stainless steel”. A new line in the cell is Alt+Enter (Mac: Control+Option+Enter), or separate them with ;. Up to 12. A line that is not two parts stops the row. Blank keeps what the product has.',
+    values: ['Material | Stainless steel\nCapacity | 750 ml', '', 'Fabric | 100% Cotton\nFit | Regular Fit', '', ''],
+  },
+  {
+    header: 'Key features',
+    width: 40,
+    needed: 'No',
+    note: 'The product page’s feature list, one per line as Title | Caption — “Keeps cold | Double walls hold the chill for 24 hours”. Up to 12. Blank keeps what the product has.',
+    values: ['Keeps cold | Double walls hold the chill for 24 hours\nLeak-proof | A screw lid that seals', '', '', '', ''],
+  },
+  {
+    header: 'Product information',
+    width: 36,
+    needed: 'No',
+    note: 'The specification table under “All details”, one per line as Label | Value — “Brand | Vokve”. Up to 20. Blank keeps what the product has.',
+    values: ['Brand | Vokve\nColour | Steel\nCapacity | 750 ml', '', 'Brand | Vokve\nMaterial | 100% Cotton\nSleeve | Half Sleeve', '', ''],
+  },
+  {
     header: 'Sort',
     width: 8,
     needed: 'No',

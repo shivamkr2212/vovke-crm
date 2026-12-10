@@ -7,6 +7,8 @@ import { number } from '@/src/lib/format';
 import { pick, readSheet, SheetError, type SheetRow } from '@/src/lib/spreadsheet';
 import type { ItemImportResult } from '@/src/lib/types';
 
+import { FACET_RULES, facetsOf } from './sheet-facets';
+
 /**
  * The catalogue from a spreadsheet.
  *
@@ -93,6 +95,12 @@ const COLUMNS = {
   countryOfOrigin: ['country of origin', 'origin', 'made in'],
   genericName: ['generic name'],
   netQuantity: ['net quantity', 'net qty', 'net contents', 'pack size'],
+  // The product page's facts (D-136): `Label | Value` per line, as the
+  // product form takes them. Not "highlight" or "feature" — those two have
+  // long meant the Featured flag in a sheet.
+  highlights: ['key facts', 'highlights', 'product highlights', 'key highlights'],
+  features: ['key features', 'features', 'product features'],
+  specs: ['product information', 'product info', 'specifications', 'specification', 'specs', 'technical details'],
 } as const;
 
 /**
@@ -259,6 +267,12 @@ function mapRow(row: SheetRow): Mapped {
   const sellerName = pick(row, [...COLUMNS.sellerName]).trim();
   const warrantySummary = pick(row, [...COLUMNS.warranty]).trim();
   const warrantyDetails = pick(row, [...COLUMNS.warrantyDetails]).trim();
+  const facts: Record<string, Record<string, string>[]> = {};
+  for (const key of ['highlights', 'features', 'specs'] as const) {
+    const read = facetsOf(pick(row, [...COLUMNS[key]]), FACET_RULES[key]);
+    if (read && 'error' in read) return fail(read.error);
+    if (read) facts[key] = read.records;
+  }
   const maker = {
     manufacturer: pick(row, [...COLUMNS.manufacturer]).trim().slice(0, 300) || null,
     packer: pick(row, [...COLUMNS.packer]).trim().slice(0, 300) || null,
@@ -309,6 +323,8 @@ function mapRow(row: SheetRow): Mapped {
         ? { warranty: { summary: warrantySummary.slice(0, 80), details: warrantyDetails.slice(0, 1000) || null } }
         : {}),
       ...(Object.values(maker).some(Boolean) ? { manufacturerInfo: maker } : {}),
+      // D-136: a blank cell leaves the product's facts as they are.
+      ...facts,
     },
   };
 }

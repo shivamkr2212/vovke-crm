@@ -25,6 +25,7 @@ import type { CatalogueItem, ManufacturerInfo, ShopCategory, ShopSettings } from
 
 import { deleteProduct, saveProduct, type CatalogueActionState } from './actions';
 import { AlsoInFields, PaymentModeField, PriceFields, ShelfFields } from './item-forms';
+import { ProductPhotosField } from './product-photos';
 
 const BADGES = ['', 'bestseller', 'popular', 'new_arrival', 'limited'] as const;
 
@@ -175,16 +176,11 @@ export function ProductForm({ item, shop, shelves }: { item: CatalogueItem; shop
         </Grid>
 
         <Grid size={12}>
-          <TextField
-            name="images"
-            label="Photos"
-            size="small"
-            fullWidth
-            multiline
-            minRows={2}
-            defaultValue={item.images.join('\n')}
+          {/* An older product may have only the single photo; it starts the gallery rather than being lost on save. */}
+          <ProductPhotosField
+            initial={item.images.length > 0 ? item.images : item.imageUrl ? [item.imageUrl] : []}
+            slug={item.id}
             disabled={pending}
-            helperText="One URL per line, the cover first — the first also becomes the single-photo field older screens read"
           />
         </Grid>
 

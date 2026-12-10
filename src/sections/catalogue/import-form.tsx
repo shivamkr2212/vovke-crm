@@ -80,6 +80,15 @@ export function ImportProductsForm() {
       </Typography>
 
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        <b>The product page’s facts</b> (optional): <b>key facts</b>, <b>key features</b> and{' '}
+        <b>product information</b>, written as the product form takes them — one per line, two parts split by{' '}
+        <code>|</code>: <code>Fabric | 100% Polyester</code>. A new line in a cell is Alt+Enter (on a Mac,
+        Control+Option+Enter), or separate them with <code>;</code>. Up to 12 key facts, 12 key features and 20 lines
+        of product information. A line that is not two parts stops that row, and the check says which; a blank cell
+        leaves the product’s facts as they are.
+      </Typography>
+
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         <b>Where it goes:</b> Men, Women and Kids each have a “Clothing”, so say whose — a <b>department</b> column
         (<code>Men</code>) beside <b>category</b> (<code>Clothing</code>) and <b>subcategory</b> (<code>T-shirts</code>),
         or the whole path in the category column: <code>Men &gt; Clothing &gt; T-shirts</code>. A shelf’s slug

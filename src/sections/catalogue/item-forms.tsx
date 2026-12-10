@@ -26,6 +26,7 @@ import type { CatalogueItem, PaidWith, ShopCategory, ShopPlacement, ShopSettings
 
 import { patchItem, retireItem, saveItem, setStock, type CatalogueActionState } from './actions';
 import { moneyOff, needsGateway } from './payment-mode';
+import { ProductPhotosField } from './product-photos';
 
 const BADGES = ['', 'bestseller', 'popular', 'new_arrival', 'limited'] as const;
 
@@ -469,7 +470,7 @@ export function ItemForm({ shop, shelves, item }: { shop: ShopSettings; shelves:
         />
         <AlsoInFields shelves={shelves} initial={item?.alsoIn ?? []} disabled={pending} />
 
-        <Grid size={{ xs: 12, sm: 4 }}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <TextField select name="badge" label="Badge" size="small" fullWidth defaultValue={item?.badge ?? ''} disabled={pending}>
             {BADGES.map(badge => (
               <MenuItem key={badge} value={badge}>
@@ -478,11 +479,17 @@ export function ItemForm({ shop, shelves, item }: { shop: ShopSettings; shelves:
             ))}
           </TextField>
         </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
+        <Grid size={{ xs: 12, sm: 6 }}>
           <TextField name="emoji" label="Emoji" size="small" fullWidth defaultValue={item?.emoji ?? '🎁'} disabled={pending} />
         </Grid>
-        <Grid size={{ xs: 12, sm: 4 }}>
-          <TextField name="imageUrl" label="Image URL" size="small" fullWidth defaultValue={item?.imageUrl ?? ''} disabled={pending} />
+        <Grid size={12}>
+          {/* Named after the slug, so it waits for the title (D-136). */}
+          <ProductPhotosField
+            initial={item ? (item.images.length > 0 ? item.images : item.imageUrl ? [item.imageUrl] : []) : []}
+            slug={derivedSlug}
+            disabled={pending}
+            remindToSave={false}
+          />
         </Grid>
 
         <Grid size={12}>
@@ -597,7 +604,7 @@ export function NewProductButton({ shop, shelves }: { shop: ShopSettings; shelve
       color="primary"
       maxWidth="md"
       title="A new product"
-      subtitle="The slug writes itself from the title, and the shelf comes from Categories. Everything else — photos, colours, the product page’s facts — is on the product itself once it exists."
+      subtitle="The slug writes itself from the title, and the shelf comes from Categories. Photos can be uploaded here; colours and the product page’s facts are on the product itself once it exists."
       disabled={shelves.length === 0}
     >
       <ItemForm shop={shop} shelves={shelves} />

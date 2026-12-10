@@ -71,6 +71,9 @@ export async function saveItem(_previous: CatalogueActionState, form: FormData):
   if (!price || price < 1) return { error: 'A price in rupees, above zero.' };
 
   const mode = text(form, 'paymentMode');
+  // The photo tiles post `images` (D-136); a form without them keeps the
+  // single `imageUrl` field it always had.
+  const images = form.has('images') ? rows(form, 'images') : undefined;
   const body: Record<string, unknown> = {
     id,
     title: text(form, 'title'),
@@ -85,7 +88,8 @@ export async function saveItem(_previous: CatalogueActionState, form: FormData):
     // not a missing one.
     paymentMode: mode === '' ? null : mode,
     emoji: text(form, 'emoji') || undefined,
-    imageUrl: text(form, 'imageUrl') || null,
+    imageUrl: images?.[0] ?? (text(form, 'imageUrl') || null),
+    ...(images === undefined ? {} : { images }),
     badge: text(form, 'badge') || null,
     tags: lines(form, 'tags'),
     sizes: lines(form, 'sizes'),
