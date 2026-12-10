@@ -72,11 +72,14 @@ export function ImportProductsForm() {
       </Typography>
 
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        <b>Delivery, returns and warranty</b> (optional): <b>sold by</b>, <b>return days</b> (a number; <code>0</code>{' '}
-        or <code>No return</code> for not returnable; blank = the shop’s), <b>extra days to ship</b>, <b>warranty</b>{' '}
-        and <b>warranty details</b>, and the label facts — <b>manufactured by</b>, <b>packed by</b>,{' '}
-        <b>imported by</b>, <b>country of origin</b>, <b>generic name</b>, <b>net quantity</b>. A blank cell leaves
-        the product as it is.
+        <b>Delivery, returns and warranty</b> (optional): <b>sold by</b> (<code>shop</code> = the shop’s seller),{' '}
+        <b>return days</b> (one number; <code>0</code> or <code>No return</code> for not returnable; <code>shop</code>{' '}
+        = the shop’s window), <b>extra days to ship</b> (0–60), <b>warranty</b> (one line;{' '}
+        <code>No warranty</code> takes it off the page) and <b>warranty details</b>, which need a warranty line beside
+        them. <b>Manufacturer info</b>: <b>generic name</b>, <b>net quantity</b>, <b>country of origin</b>,{' '}
+        <b>manufactured by</b>, <b>packed by</b>, <b>imported by</b> — these six are saved together, so fill all the
+        label has in one go. A blank cell leaves the product as it is; a cell it cannot read, such as{' '}
+        <code>7-10 days</code>, stops that row and says why.
       </Typography>
 
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>

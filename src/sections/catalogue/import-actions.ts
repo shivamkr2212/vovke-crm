@@ -8,6 +8,7 @@ import { pick, readSheet, SheetError, type SheetRow } from '@/src/lib/spreadshee
 import type { ItemImportResult } from '@/src/lib/types';
 
 import { FACET_RULES, facetsOf } from './sheet-facets';
+import { promisesOf } from './sheet-promises';
 
 /**
  * The catalogue from a spreadsheet.
@@ -85,16 +86,17 @@ const COLUMNS = {
   lowStockAt: ['low stock at', 'low stock', 'reorder at', 'low', 'reorder level'],
   // The product's promises (D-130) — the product page's Delivery details and All details.
   sellerName: ['seller', 'sold by', 'seller name'],
-  returnDays: ['return days', 'returns', 'return window', 'return in days', 'returnable days'],
-  handlingDays: ['extra days to ship', 'handling days', 'dispatch days', 'extra days'],
-  warranty: ['warranty', 'warranty summary'],
-  warrantyDetails: ['warranty details', 'warranty terms'],
-  manufacturer: ['manufacturer', 'manufactured by', 'maker'],
-  packer: ['packer', 'packed by'],
-  importer: ['importer', 'imported by'],
-  countryOfOrigin: ['country of origin', 'origin', 'made in'],
-  genericName: ['generic name'],
-  netQuantity: ['net quantity', 'net qty', 'net contents', 'pack size'],
+  returnDays: ['return days', 'returns', 'return window', 'return in days', 'returnable days', 'return period', 'return policy'],
+  handlingDays: ['extra days to ship', 'handling days', 'dispatch days', 'extra days', 'extra shipping days'],
+  warranty: ['warranty', 'warranty summary', 'warranty period'],
+  warrantyDetails: ['warranty details', 'warranty terms', 'warranty description'],
+  manufacturer: ['manufacturer', 'manufactured by', 'maker', 'manufacturer details', 'manufacturer address'],
+  packer: ['packer', 'packed by', 'packer details', 'packer address'],
+  importer: ['importer', 'imported by', 'importer details', 'importer address'],
+  countryOfOrigin: ['country of origin', 'origin', 'made in', 'country of manufacture'],
+  // "Item type name" is what an Amazon listing calls it.
+  genericName: ['generic name', 'item type name', 'item type'],
+  netQuantity: ['net quantity', 'net qty', 'net contents', 'net content', 'pack size'],
   // The product page's facts (D-136): `Label | Value` per line, as the
   // product form takes them. Not "highlight" or "feature" — those two have
   // long meant the Featured flag in a sheet.
@@ -102,19 +104,6 @@ const COLUMNS = {
   features: ['key features', 'features', 'product features'],
   specs: ['product information', 'product info', 'specifications', 'specification', 'specs', 'technical details'],
 } as const;
-
-/**
- * A return-days cell: a number, or words a sheet uses for "not returnable".
- * Blank (undefined) leaves the product on the shop's window.
- */
-function returnDaysOf(raw: string): number | null | undefined {
-  const value = raw.trim().toLowerCase();
-  if (!value) return undefined;
-  if (/^(no|none|no return|not returnable|non returnable|non-returnable|0)$/.test(value)) return 0;
-  if (/^(default|shop|standard)$/.test(value)) return null;
-  const days = figure(value);
-  return days === null ? undefined : Math.max(0, Math.min(365, Math.round(days)));
-}
 
 /** The four badges the app can draw; anything else would be a blank chip. */
 const BADGES = ['bestseller', 'popular', 'new_arrival', 'limited'] as const;
@@ -262,25 +251,28 @@ function mapRow(row: SheetRow): Mapped {
   const featured = truth(pick(row, [...COLUMNS.featured]));
   const active = truth(pick(row, [...COLUMNS.active]));
   const sort = figure(pick(row, [...COLUMNS.sort]));
-  const returnDays = returnDaysOf(pick(row, [...COLUMNS.returnDays]));
-  const handlingDays = figure(pick(row, [...COLUMNS.handlingDays]));
-  const sellerName = pick(row, [...COLUMNS.sellerName]).trim();
-  const warrantySummary = pick(row, [...COLUMNS.warranty]).trim();
-  const warrantyDetails = pick(row, [...COLUMNS.warrantyDetails]).trim();
+  // D-130 / D-138: delivery, returns, warranty and the label facts — a cell
+  // that cannot be read stops the row rather than being dropped.
+  const promises = promisesOf({
+    sellerName: pick(row, [...COLUMNS.sellerName]),
+    returnDays: pick(row, [...COLUMNS.returnDays]),
+    handlingDays: pick(row, [...COLUMNS.handlingDays]),
+    warranty: pick(row, [...COLUMNS.warranty]),
+    warrantyDetails: pick(row, [...COLUMNS.warrantyDetails]),
+    manufacturer: pick(row, [...COLUMNS.manufacturer]),
+    packer: pick(row, [...COLUMNS.packer]),
+    importer: pick(row, [...COLUMNS.importer]),
+    countryOfOrigin: pick(row, [...COLUMNS.countryOfOrigin]),
+    genericName: pick(row, [...COLUMNS.genericName]),
+    netQuantity: pick(row, [...COLUMNS.netQuantity]),
+  });
+  if ('error' in promises) return fail(promises.error);
   const facts: Record<string, Record<string, string>[]> = {};
   for (const key of ['highlights', 'features', 'specs'] as const) {
     const read = facetsOf(pick(row, [...COLUMNS[key]]), FACET_RULES[key]);
     if (read && 'error' in read) return fail(read.error);
     if (read) facts[key] = read.records;
   }
-  const maker = {
-    manufacturer: pick(row, [...COLUMNS.manufacturer]).trim().slice(0, 300) || null,
-    packer: pick(row, [...COLUMNS.packer]).trim().slice(0, 300) || null,
-    importer: pick(row, [...COLUMNS.importer]).trim().slice(0, 300) || null,
-    countryOfOrigin: pick(row, [...COLUMNS.countryOfOrigin]).trim().slice(0, 60) || null,
-    genericName: pick(row, [...COLUMNS.genericName]).trim().slice(0, 80) || null,
-    netQuantity: pick(row, [...COLUMNS.netQuantity]).trim().slice(0, 60) || null,
-  };
 
   return {
     problem: null,
@@ -316,13 +308,7 @@ function mapRow(row: SheetRow): Mapped {
       ...(onHand === null ? {} : { onHand: Math.round(onHand) }),
       ...(lowStockAt === null ? {} : { lowStockAt: Math.max(0, Math.round(lowStockAt)) }),
       // D-130: a blank cell leaves the product as it is.
-      ...(sellerName ? { sellerName: sellerName.slice(0, 80) } : {}),
-      ...(returnDays === undefined ? {} : { returnDays }),
-      ...(handlingDays === null ? {} : { handlingDays: Math.max(0, Math.min(60, Math.round(handlingDays))) }),
-      ...(warrantySummary
-        ? { warranty: { summary: warrantySummary.slice(0, 80), details: warrantyDetails.slice(0, 1000) || null } }
-        : {}),
-      ...(Object.values(maker).some(Boolean) ? { manufacturerInfo: maker } : {}),
+      ...promises.fields,
       // D-136: a blank cell leaves the product's facts as they are.
       ...facts,
     },
