@@ -2327,8 +2327,29 @@ export interface ReviewRow {
    * deleted, so it has no address. Absent on an older API.
    */
   photos?: ReviewPhotoRow[];
+  /** Who reported it and why (D-140). Absent on an older API. */
+  reports?: ReviewReports;
   createdAt: string | null;
   updatedAt: string | null;
+}
+
+/** A review's reports (D-140): `open` is since the team last kept it. Reporters are not named. */
+export interface ReviewReports {
+  total: number;
+  open: number;
+  /** Off the product page for everyone but its writer until the team looks. */
+  hidden: boolean;
+  hiddenAt: string | null;
+  seenAt: string | null;
+  latest: { reason: string; note: string | null; at: string | null }[];
+}
+
+/** `POST /admin/shop/reviews/:id/keep` */
+export interface ReviewKeepResult {
+  id: string;
+  itemId: string;
+  unhidden: boolean;
+  reportsWaiting: number;
 }
 
 export type ReviewPhotoStatus = 'approved' | 'pending' | 'rejected';
@@ -2347,6 +2368,8 @@ export interface Reviews {
   summary: { reviews: number; average: number; histogram: { rating: number; reviews: number }[] };
   /** Photos waiting for a verdict, across every review (D-130). */
   photosWaiting?: number;
+  /** Reviews reported since the team last looked, across every review (D-140). */
+  reportsWaiting?: number;
   data: ReviewRow[];
 }
 

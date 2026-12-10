@@ -45,6 +45,7 @@ test('figures are whole numbers inside the API’s bounds', () => {
     recentlyViewedDays: '90',
     reviewPhotosMax: '5',
     reviewPhotoMaxKb: '1024',
+    reviewReportsToHide: '3',
   };
   assert.deepEqual(readFigures(good), {
     ok: {
@@ -55,10 +56,12 @@ test('figures are whole numbers inside the API’s bounds', () => {
       recentlyViewedDays: 90,
       reviewPhotosMax: 5,
       reviewPhotoMaxKb: 1024,
+      reviewReportsToHide: 3,
     },
   });
   assert.ok('error' in readFigures({ ...good, reviewPhotosMax: '11' }));
   assert.ok('error' in readFigures({ ...good, reviewPhotoMaxKb: '50' }));
+  assert.ok('error' in readFigures({ ...good, reviewReportsToHide: '51' }));
   assert.ok('error' in readFigures({ ...good, shelfLimit: '50' }));
   assert.ok('error' in readFigures({ ...good, bannerSeconds: '2.5' }));
   assert.ok('error' in readFigures({ ...good, recentlyViewedDays: '' }));

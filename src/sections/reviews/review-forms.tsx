@@ -18,9 +18,9 @@ import Typography from '@mui/material/Typography';
 import { Iconify } from '@/src/components/iconify/iconify';
 import { Label } from '@/src/components/label';
 import { DialogIconButton } from '@/src/components/ui/dialog-button';
-import type { ReviewPhotoRow } from '@/src/lib/types';
+import type { ReviewPhotoRow, ReviewReports } from '@/src/lib/types';
 
-import { deleteReview, editReview, judgeReviewPhoto, type ReviewActionState } from './actions';
+import { deleteReview, editReview, judgeReviewPhoto, keepReview, type ReviewActionState } from './actions';
 
 type EditableReview = { id: string; rating: number; title: string | null; body: string; verified: boolean };
 
@@ -165,6 +165,74 @@ export function ReviewDelete({ id, compact = false }: { id: string; compact?: bo
           Remove
         </Button>
       </Stack>
+    </Stack>
+  );
+}
+
+const REASON_LABEL: Record<string, string> = {
+  offensive: 'rude or offensive',
+  spam: 'spam or fake',
+  personal_info: 'personal information',
+  not_about_product: 'not about the product',
+  other: 'something else',
+};
+
+/**
+ * A review's reports (D-140): how many, whether they hid it, the reasons
+ * and notes, and — while any are open — the button that keeps it. To take
+ * it down instead, the Remove beside it does that.
+ */
+export function ReviewReportsPanel({ id, reports }: { id: string; reports: ReviewReports }) {
+  const [state, action, pending] = useActionState<ReviewActionState, FormData>(keepReview, {});
+  if (reports.total === 0) return null;
+  return (
+    <Stack spacing={0.5} sx={{ p: 1, borderRadius: 1, bgcolor: 'action.hover', border: 1, borderColor: reports.open > 0 ? 'error.main' : 'transparent' }}>
+      <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', gap: 0.5, alignItems: 'center' }}>
+        <Label color={reports.open > 0 ? 'error' : 'default'} variant="soft" startIcon={<Iconify icon="solar:flag-bold-duotone" />}>
+          {reports.open > 0 ? `${reports.open} new report${reports.open === 1 ? '' : 's'}` : 'reports looked at'}
+        </Label>
+        {reports.total > reports.open && (
+          <Label color="default" variant="soft">
+            {reports.total} in all
+          </Label>
+        )}
+        {reports.hidden && (
+          <Label color="warning" variant="soft">
+            hidden from shoppers
+          </Label>
+        )}
+      </Stack>
+      {reports.latest.map((entry, index) => (
+        <Typography key={`${entry.at}-${index}`} variant="caption" sx={{ color: 'text.secondary' }}>
+          {REASON_LABEL[entry.reason] ?? entry.reason}
+          {entry.note ? ` — “${entry.note}”` : ''}
+        </Typography>
+      ))}
+      {state.ok && (
+        <Alert severity="success" variant="outlined" sx={{ py: 0 }}>
+          <Typography variant="caption">{state.ok}</Typography>
+        </Alert>
+      )}
+      {state.error && (
+        <Alert severity="error" variant="outlined" sx={{ py: 0 }}>
+          <Typography variant="caption">{state.error}</Typography>
+        </Alert>
+      )}
+      {reports.open > 0 && !state.ok && (
+        <Box component="form" action={action}>
+          <input type="hidden" name="id" value={id} />
+          <Button
+            type="submit"
+            size="small"
+            variant="outlined"
+            color="success"
+            loading={pending}
+            startIcon={<Iconify icon="solar:check-read-bold-duotone" />}
+          >
+            {reports.hidden ? 'Keep it and show it again' : 'Keep it'}
+          </Button>
+        </Box>
+      )}
     </Stack>
   );
 }

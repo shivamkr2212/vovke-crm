@@ -18,7 +18,7 @@ import { ago, decimal, number, percent } from '@/src/lib/format';
 import { paths } from '@/src/layout/paths';
 import type { Reviews } from '@/src/lib/types';
 
-import { ReviewDelete, ReviewEdit, ReviewPhotos } from './review-forms';
+import { ReviewDelete, ReviewEdit, ReviewPhotos, ReviewReportsPanel } from './review-forms';
 
 export type ReviewsQuery = {
   q: string;
@@ -27,6 +27,8 @@ export type ReviewsQuery = {
   verified: string;
   /** any · with (has photos) · waiting (a photo waits for a verdict) — D-130. */
   photos: string;
+  /** any · open (reported since the team last looked) · ever — D-140. */
+  reported: string;
   sort: string;
   limit: number;
   offset: number;
@@ -66,6 +68,7 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
     rating: query.rating || undefined,
     verified: query.verified || 'any',
     photos: query.photos || 'any',
+    reported: query.reported || 'any',
     sort: query.sort,
     limit: query.limit,
     offset: query.offset,
@@ -75,11 +78,12 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
   const unhappy = summary.histogram.filter(row => row.rating <= 2).reduce((sum, row) => sum + row.reviews, 0);
   const verified = data.filter(row => row.verified).length;
   const photosWaiting = reviews.photosWaiting ?? 0;
+  const reportsWaiting = reviews.reportsWaiting ?? 0;
 
   return (
     <Stack spacing={3}>
       <Grid container spacing={3}>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 'grow' }}>
           <Stat
             label="Reviews"
             value={number(summary.reviews)}
@@ -88,7 +92,7 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
             hint="across this filter"
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 'grow' }}>
           <Stat
             label="Average"
             value={decimal(summary.average, 1)}
@@ -97,7 +101,7 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
             hint="out of 5"
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 'grow' }}>
           <Stat
             label="One or two stars"
             value={number(unhappy)}
@@ -106,7 +110,20 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
             hint={summary.reviews > 0 ? `${percent(unhappy / summary.reviews, 0)} of them` : 'nothing yet'}
           />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+        <Grid size={{ xs: 12, sm: 6, md: 'grow' }}>
+          <Stat
+            label="Reported, waiting"
+            value={number(reportsWaiting)}
+            icon="solar:flag-bold-duotone"
+            goodDirection="down"
+            hint={
+              reportsWaiting > 0
+                ? 'members reported them — filter “Reports: waiting”, then keep or remove'
+                : 'no member has reported a review since you last looked'
+            }
+          />
+        </Grid>
+        <Grid size={{ xs: 12, sm: 6, md: 'grow' }}>
           <Stat
             label="Photos waiting"
             value={number(photosWaiting)}
@@ -190,6 +207,17 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
           width={180}
         />
         <SelectFilter
+          label="Reports"
+          param="reported"
+          value={query.reported}
+          options={[
+            { value: 'any', label: 'Reported or not' },
+            { value: 'open', label: 'Waiting for a look' },
+            { value: 'ever', label: 'Ever reported' },
+          ]}
+          width={180}
+        />
+        <SelectFilter
           label="Sort"
           param="sort"
           value={query.sort}
@@ -225,7 +253,7 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
           ]}
           rows={data.map(review => ({
             key: review.id,
-            tone: review.rating <= 2 ? 'danger' : 'default',
+            tone: review.rating <= 2 || (review.reports?.open ?? 0) > 0 ? 'danger' : 'default',
             cells: [
               <Stack key="rating" spacing={0.5}>
                 <Stars rating={review.rating} />
@@ -252,6 +280,7 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
                   </Label>
                 </Stack>
                 <ReviewPhotos reviewId={review.id} photos={review.photos ?? []} />
+                {review.reports && <ReviewReportsPanel id={review.id} reports={review.reports} />}
               </Stack>,
               <Stack key="item" spacing={0.25}>
                 <RowLink
@@ -281,9 +310,11 @@ export async function ReviewsView({ query }: { query: ReviewsQuery }) {
             ],
           }))}
           empty={
-            query.photos === 'waiting'
+            query.reported === 'open'
+              ? 'No reported review is waiting for a look.'
+              : query.photos === 'waiting'
               ? 'No photo is waiting for a verdict.'
-              : query.q || query.rating || query.photos !== 'any'
+              : query.q || query.rating || query.photos !== 'any' || query.reported !== 'any'
                 ? 'Nothing matches those filters.'
                 : 'Nobody has written a review yet.'
           }

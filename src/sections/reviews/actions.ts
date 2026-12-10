@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 
 import { adminWrite } from '@/src/lib/api';
 import { decimal, number } from '@/src/lib/format';
-import type { ReviewDeleteResult, ReviewEditResult, ReviewPhotoVerdictResult } from '@/src/lib/types';
+import type { ReviewDeleteResult, ReviewEditResult, ReviewKeepResult, ReviewPhotoVerdictResult } from '@/src/lib/types';
 
 export type ReviewActionState = { ok?: string; error?: string };
 
@@ -33,6 +33,26 @@ export async function deleteReview(_previous: ReviewActionState, form: FormData)
   const { rating } = result.data;
   return {
     ok: `Gone. ${result.data.itemId} now reads ${decimal(rating.average, 1)} from ${number(rating.count)} review(s).`,
+  };
+}
+
+/**
+ * Keeps a reported review (D-140): the team has read it and it stays. It
+ * leaves the report queue, and comes back on the product page if the
+ * reports had hidden it. Its reporters still never see it. To take it down
+ * instead, use Remove.
+ */
+export async function keepReview(_previous: ReviewActionState, form: FormData): Promise<ReviewActionState> {
+  const id = text(form, 'id');
+  const result = await adminWrite<ReviewKeepResult>('POST', `/admin/shop/reviews/${encodeURIComponent(id)}/keep`, {});
+  if (!result.ok) return { error: result.error };
+
+  revalidatePath('/dashboard/reviews');
+  const left = result.data.reportsWaiting;
+  return {
+    ok: `Kept${result.data.unhidden ? ' and back on the product page' : ''}. ${
+      left === 0 ? 'No reported reviews left.' : `${number(left)} reported still waiting.`
+    }`,
   };
 }
 

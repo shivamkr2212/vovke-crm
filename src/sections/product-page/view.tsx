@@ -190,6 +190,7 @@ export async function ProductPageView() {
       'recentlyViewedDays',
       'reviewPhotosMax',
       'reviewPhotoMaxKb',
+      'reviewReportsToHide',
     ].map(key => [key, Number(effective[key] ?? defaults[key] ?? 0)]),
   );
   const photosNeedApproval = (effective.reviewPhotosNeedApproval ?? defaults.reviewPhotosNeedApproval ?? true) !== false;

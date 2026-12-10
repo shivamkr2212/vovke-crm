@@ -164,6 +164,13 @@ export const PRODUCT_FIGURES = [
     max: 5120,
     help: 'The app sends about 150–300 KB; this refuses anything bigger.',
   },
+  {
+    key: 'reviewReportsToHide',
+    label: 'Reports to hide a review',
+    min: 0,
+    max: 50,
+    help: 'This many members reporting a review hides it until you look on the Reviews page. 0 = never hide on its own.',
+  },
 ] as const;
 
 export type FigureKey = (typeof PRODUCT_FIGURES)[number]['key'];
