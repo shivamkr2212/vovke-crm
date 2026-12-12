@@ -7,6 +7,8 @@ import { number } from '@/src/lib/format';
 import { pick, readSheet, SheetError, type SheetRow } from '@/src/lib/spreadsheet';
 import type { AdminFood, FoodImportResult } from '@/src/lib/types';
 
+import { foodRowOf } from './food-sheet';
+
 export type FoodActionState = {
   ok?: string;
   error?: string;
@@ -132,30 +134,19 @@ const COLUMNS = {
   portion: ['portion', 'serving', 'serving size', 'quantity', 'qty', 'size', 'unit', 'measure'],
   calories: ['calories', 'kcal', 'cal', 'energy', 'energy kcal', 'calories kcal'],
   proteinG: ['protein', 'protein g', 'proteins', 'protein grams'],
-  carbsG: ['carbs', 'carb', 'carbohydrate', 'carbohydrates', 'carbs g', 'total carbohydrate'],
-  fatsG: ['fat', 'fats', 'fat g', 'total fat'],
-  fiberG: ['fiber', 'fibre', 'fiber g', 'dietary fiber'],
+  carbsG: ['carbs', 'carb', 'carbohydrate', 'carbohydrates', 'carbs g', 'carbohydrates g', 'total carbohydrate'],
+  fatsG: ['fat', 'fats', 'fat g', 'fats g', 'total fat'],
+  // "Fibre (g)" — the CRM's own example sheet's header — matched nothing
+  // here until D-141, so its fibre imported as 0.
+  fiberG: ['fiber', 'fibre', 'fiber g', 'fibre g', 'dietary fiber', 'dietary fibre'],
+  // Who may eat it (N12), as a packet marks it: Vegan, Veg, Egg, Non-veg.
+  dietType: ['food type', 'diet', 'diet type', 'veg non veg', 'veg nonveg', 'veg or non veg', 'veg', 'type of food'],
   emoji: ['emoji', 'icon'],
   imageUrl: ['image', 'image url', 'photo', 'picture', 'image name', 'image file', 'photo name', 'thumbnail'],
   quickAdd: ['quickadd', 'quick add', 'quick', 'shortcut', 'tile'],
   sort: ['sort', 'order', 'position', 'rank'],
   active: ['active', 'enabled', 'live', 'published'],
 } as const;
-
-/**
- * A cell as a number.
- *
- * Sheets carry units and separators in the cell — "104 kcal", "3.2 g",
- * "1,040" — and refusing those would send somebody back to clean a file
- * that is perfectly readable.
- */
-function figure(raw: string): number | null {
-  if (!raw) return null;
-  const cleaned = raw.replace(/,/g, '').replace(/[^\d.-]/g, '');
-  if (cleaned === '' || cleaned === '-' || cleaned === '.') return null;
-  const value = Number(cleaned);
-  return Number.isFinite(value) ? value : null;
-}
 
 /** "yes", "TRUE", "1", "y" — the four things a spreadsheet means by a tick. */
 function truth(raw: string): boolean | undefined {
@@ -167,46 +158,39 @@ function truth(raw: string): boolean | undefined {
 type Mapped = { row: Record<string, unknown> | null; problem: { line: number; name: string; reason: string } | null };
 
 function mapRow(row: SheetRow): Mapped {
-  const name = pick(row, [...COLUMNS.name]);
-  const caloriesRaw = pick(row, [...COLUMNS.calories]);
-  const calories = figure(caloriesRaw);
-
-  if (!name) {
-    // A sheet's trailing rows are often blank-but-present; one with a
-    // calorie count and no name is a real mistake, one with neither is not.
-    if (!caloriesRaw) return { row: null, problem: null };
-    return { row: null, problem: { line: row.line, name: '', reason: 'No name in this row.' } };
-  }
-  if (calories === null) {
-    return {
-      row: null,
-      problem: { line: row.line, name, reason: caloriesRaw ? `“${caloriesRaw}” is not a number of calories.` : 'No calories column found for this row.' },
-    };
-  }
+  const name = pick(row, [...COLUMNS.name]).trim();
+  // Name, portion, figures, diets and order: checked the way the API will,
+  // so a cell it cannot read is refused by line, not guessed (D-141).
+  const read = foodRowOf({
+    name,
+    portion: pick(row, [...COLUMNS.portion]),
+    calories: pick(row, [...COLUMNS.calories]),
+    proteinG: pick(row, [...COLUMNS.proteinG]),
+    carbsG: pick(row, [...COLUMNS.carbsG]),
+    fatsG: pick(row, [...COLUMNS.fatsG]),
+    fiberG: pick(row, [...COLUMNS.fiberG]),
+    dietType: pick(row, [...COLUMNS.dietType]),
+    sort: pick(row, [...COLUMNS.sort]),
+  });
+  if (read === null) return { row: null, problem: null };
+  if ('error' in read) return { row: null, problem: { line: row.line, name, reason: read.error } };
 
   const quickAdd = truth(pick(row, [...COLUMNS.quickAdd]));
   const active = truth(pick(row, [...COLUMNS.active]));
-  const sort = figure(pick(row, [...COLUMNS.sort]));
   // A name from the image library (or a full URL), resolved by the API so the
   // check can say which picture is missing. Blank keeps the photo it has.
-  const image = pick(row, [...COLUMNS.imageUrl]);
+  const image = pick(row, [...COLUMNS.imageUrl]).trim();
+  const emoji = pick(row, [...COLUMNS.emoji]).trim();
 
   return {
     problem: null,
     row: {
       line: row.line,
-      name: name.slice(0, 120),
-      portion: (pick(row, [...COLUMNS.portion]) || '1 serving').slice(0, 80),
-      emoji: pick(row, [...COLUMNS.emoji]).slice(0, 8) || undefined,
+      ...read.fields,
+      ...(emoji ? { emoji: emoji.slice(0, 8) } : {}),
       ...(image ? { imageUrl: image.slice(0, 500) } : {}),
-      calories: Math.max(0, Math.round(calories)),
-      proteinG: Math.max(0, figure(pick(row, [...COLUMNS.proteinG])) ?? 0),
-      carbsG: Math.max(0, figure(pick(row, [...COLUMNS.carbsG])) ?? 0),
-      fatsG: Math.max(0, figure(pick(row, [...COLUMNS.fatsG])) ?? 0),
-      fiberG: Math.max(0, figure(pick(row, [...COLUMNS.fiberG])) ?? 0),
       ...(quickAdd === undefined ? {} : { quickAdd }),
       ...(active === undefined ? {} : { active }),
-      ...(sort === null ? {} : { sort: Math.round(sort) }),
     },
   };
 }

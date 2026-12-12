@@ -64,10 +64,20 @@ export function ImportFoodsForm() {
       )}
 
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        A header row, then one food per row. The columns it looks for are <b>name</b> and <b>calories</b> — everything
-        else is optional: portion, protein, carbs, fat, fibre, emoji, image, quick add, sort, active. Spellings like “kcal”,
-        “Energy (kcal)”, “Carbohydrates” and “Fibre” are understood, and units in the cell (“104 kcal”, “3.2 g”) are
-        read as numbers. <b>.xlsx</b> and <b>.csv</b> both work.
+        A header row, then one food per row. Each row needs a <b>name</b>, a <b>portion</b> (the figures are for this
+        much — <code>1 bowl (150 g)</code>) and <b>calories</b>; everything else is optional: protein, carbs, fat,
+        fibre, food type, emoji, image, quick add, sort, active. Spellings like “kcal”, “Energy (kcal)”, “Carbohydrates”
+        and “Fibre (g)” are understood, and units in the cell (“104 kcal”, “3.2 g”) are read as numbers — but a cell
+        with two numbers or words in it (“12-15 g”) stops that row rather than being guessed. A blank figure leaves the
+        food’s own as it is (a new food starts at 0). <b>.xlsx</b> and <b>.csv</b> both work.
+      </Typography>
+
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        <b>Food type</b> is the mark on a packet, and decides who a suggestion may show it to: <code>Vegan</code> (plant
+        food — suits everyone), <code>Veg</code> (dairy, honey — everyone but vegans), <code>Egg</code> (egg-eaters and
+        non-vegetarians) or <code>Non-veg</code> (meat and fish — non-vegetarians only). Fill it on every row: a blank
+        keeps what the food has, and a new food with none is offered to everybody — a chicken dish to a vegetarian
+        included.
       </Typography>
 
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
