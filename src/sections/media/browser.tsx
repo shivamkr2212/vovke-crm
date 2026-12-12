@@ -939,6 +939,35 @@ function Details({
           ) : null}
         </Box>
         <Typography component="dt" variant="body2" sx={{ color: 'text.secondary' }}>
+          Photo credit
+        </Typography>
+        <Box component="dd" sx={{ m: 0, overflowWrap: 'anywhere' }}>
+          {asset.credit ? (
+            <>
+              {asset.credit.author ? `${asset.credit.author} · ` : ''}
+              {asset.credit.licenceUrl ? (
+                <Link href={asset.credit.licenceUrl} target="_blank" rel="noopener noreferrer license">
+                  {asset.credit.licence}
+                </Link>
+              ) : (
+                asset.credit.licence
+              )}
+              <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
+                Listed on the website’s Photo credits page.{' '}
+                {asset.credit.sourceUrl ? (
+                  <Link href={asset.credit.sourceUrl} target="_blank" rel="noopener noreferrer">
+                    Original
+                  </Link>
+                ) : null}
+              </Typography>
+            </>
+          ) : (
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              None — our own photo
+            </Typography>
+          )}
+        </Box>
+        <Typography component="dt" variant="body2" sx={{ color: 'text.secondary' }}>
           Uploaded
         </Typography>
         <Box component="dd" sx={{ m: 0 }}>

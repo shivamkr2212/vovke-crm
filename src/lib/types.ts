@@ -3109,9 +3109,24 @@ export interface MediaAsset {
   /** Pixels, read when it was uploaded; null on older images. */
   width?: number | null;
   height?: number | null;
+  /**
+   * Who it is by and its open licence, read from the file when it was
+   * uploaded (D-142); null for our own photos. Every image with one is
+   * listed on the website's Photo credits page, and a replacement is read
+   * again — so a photo of ours behind the same name drops its credit.
+   */
+  credit?: MediaCredit | null;
   uploadedBy?: string | null;
   uploadedAt: string | null;
   updatedAt?: string | null;
+}
+
+export interface MediaCredit {
+  title: string | null;
+  author: string | null;
+  licence: string;
+  licenceUrl: string | null;
+  sourceUrl: string | null;
 }
 
 /** One folder of the image library, with what is filed directly in it. */

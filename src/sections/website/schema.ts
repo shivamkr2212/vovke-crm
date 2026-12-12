@@ -253,6 +253,8 @@ const LABELS: Record<string, string> = {
   androidLabel: 'Android word',
   iosLabel: 'iPhone word',
   eta: 'When',
+  // Photo credits (D-142).
+  empty: 'When no photo needs a credit',
 };
 
 /** "primaryCta" → "Main button"; anything not named above → "Primary cta". */
