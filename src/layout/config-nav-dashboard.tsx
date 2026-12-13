@@ -335,6 +335,13 @@ export const navData: NavGroupData[] = [
         icon: <Iconify icon="solar:tuning-square-bold-duotone" />,
         caption: 'Every other knob, section by section',
       },
+      {
+        title: 'Scheduled jobs',
+        path: paths.dashboard.jobs.root,
+        permission: 'jobs.view',
+        icon: <Iconify icon="solar:alarm-bold-duotone" />,
+        caption: 'What runs on a clock, and every run',
+      },
     ],
   },
   {

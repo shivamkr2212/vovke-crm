@@ -3642,3 +3642,166 @@ export interface QuestionAnswerResult {
   /** The asker was sent a notification. */
   told: boolean;
 }
+
+// ─── Scheduled jobs and the script catalog (spec: cron-jobs §6) ────────────
+
+/** One knob a script takes, as the catalog declares it. The form is drawn from these. */
+export interface ScriptParam {
+  key: string;
+  label: string;
+  help?: string;
+  type: 'boolean' | 'number' | 'string' | 'enum';
+  default?: boolean | number | string;
+  /** Defaults to false. */
+  required?: boolean;
+  /** `number` only. */
+  min?: number;
+  max?: number;
+  /** `string` only; the API's default is 200. */
+  maxLength?: number;
+  /** `enum` only. */
+  options?: { value: string; label: string }[];
+}
+
+export type ScriptCategory = 'Economy' | 'Messages' | 'Commerce' | 'Members' | 'Fitness' | 'System';
+
+/**
+ * `queued`: started by hand and waiting for the worker to pick it up (swept to
+ * `abandoned` after 15 minutes with nobody to run it). `skipped`: a run by
+ * hand the worker could not start because the job was already running.
+ */
+export type CronRunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'timed_out' | 'abandoned' | 'skipped';
+export type CronTrigger = 'schedule' | 'manual';
+
+/** Something runnable, registered in the API's code. Admins pick from these; they never write one. */
+export interface CronScript {
+  key: string;
+  label: string;
+  description: string;
+  category: ScriptCategory;
+  /** Moves coins, deletes data or changes config: running or scheduling it needs `jobs.dangerous`. */
+  danger: boolean;
+  params: ScriptParam[];
+  timeoutMs: number;
+  /** False for the scripts behind a built-in job: those run on that job only. */
+  allowCustomJobs: boolean;
+  builtInJobId: string | null;
+}
+
+/** A script on a schedule — built in (from the code) or made here. */
+export interface CronJob {
+  id: string;
+  name: string;
+  description: string;
+  scriptKey: string;
+  scriptLabel: string;
+  category: ScriptCategory;
+  danger: boolean;
+  builtIn: boolean;
+  /** The row names a script the code no longer has: it never runs until that is fixed. */
+  scriptMissing: boolean;
+  /** Built-ins in one group run one after another in `order`; custom jobs are null, each its own lane. */
+  group: string | null;
+  order: number;
+  params: Record<string, unknown>;
+  /** Five-field cron. */
+  schedule: string;
+  /** IANA zone the schedule is read in. */
+  timezone: string;
+  /** "At 00:00", "Every minute". */
+  scheduleText: string;
+  enabled: boolean;
+  nextRunAt: string | null;
+  running: boolean;
+  runningRunId: string | null;
+  lastRun: {
+    id: string;
+    status: CronRunStatus;
+    /** Null when the run row has aged out (30-day TTL) and the job never stamped `lastRunAt`. */
+    startedAt: string | null;
+    finishedAt: string | null;
+    durationMs: number | null;
+    error: string | null;
+  } | null;
+  consecutiveFailures: number;
+  skippedCount: number;
+  lastSkippedAt: string | null;
+  /** What "Reset to default" puts back. Built-ins only. */
+  defaults: { schedule: string; timezone: string; params: Record<string, unknown>; scheduleText?: string } | null;
+  timeoutMs: number;
+  createdBy: string | null;
+  updatedBy: string | null;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+/** One execution of a script, scheduled or manual, with or without a job. */
+export interface CronRun {
+  id: string;
+  jobId: string | null;
+  jobName: string | null;
+  scriptKey: string;
+  scriptLabel: string;
+  trigger: CronTrigger;
+  actor: string | null;
+  params: Record<string, unknown>;
+  status: CronRunStatus;
+  startedAt: string;
+  finishedAt: string | null;
+  durationMs: number | null;
+  /** Whatever the script returned (JSON); `{ truncated: true, preview }` past 64 KB. */
+  result: unknown;
+  error: string | null;
+  /** Only on `GET /admin/cron/runs/:runId`. */
+  logs?: string[];
+  instanceId: string;
+}
+
+/** One worker process, from its heartbeat (written every 15s, gone 45s after the last). */
+export interface CronWorkerInstance {
+  instanceId: string;
+  startedAt: string;
+  at: string;
+  concurrency: number;
+  /** Runs it has in hand right now. */
+  active: number;
+}
+
+/** The separate process that runs the jobs, and the queue it reads (spec: cron-bullmq §4). */
+export interface CronWorker {
+  /** Any heartbeat alive. */
+  online: boolean;
+  instances: CronWorkerInstance[];
+  /** Null when Redis can't be reached. */
+  queue: { waiting: number; active: number; delayed: number; failed: number; schedulers: number } | null;
+  redis: 'ok' | 'unreachable' | 'not_configured';
+}
+
+/** `GET /admin/cron`. */
+export interface CronOverview {
+  now: string;
+  /** The API process's id. */
+  instanceId: string;
+  /** Optional only so an API from before the worker still renders. */
+  worker?: CronWorker;
+  jobs: CronJob[];
+  scripts: CronScript[];
+}
+
+/** `GET /admin/cron/jobs/:jobId` — the job, its script (null when the code no longer has it) and its latest 50 runs, without logs. */
+export interface CronJobDetail {
+  job: CronJob;
+  script: CronScript | null;
+  runs: CronRun[];
+}
+
+/** `GET /admin/cron/runs`. */
+export interface CronRunList {
+  runs: CronRun[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** `POST /admin/cron/preview` — answered 200 either way. */
+export type CronPreview = { valid: true; scheduleText: string; next: string[] } | { valid: false; error: string };

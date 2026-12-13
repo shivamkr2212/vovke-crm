@@ -1215,6 +1215,67 @@ export const sectionGuides: SectionGuide[] = [
       'These settings reach every member. There is no per-member override anywhere in this panel.',
     ],
   },
+  {
+    pattern: '/dashboard/jobs',
+    group: 'System',
+    title: 'Scheduled jobs',
+    question: 'What does the server do on its own clock, and did the last run work?',
+    what:
+      'Every job the server runs on a schedule, built in or made here, with when it runs next and how its last run went. The Scripts tab is everything the server knows how to run, and Run history is every run, scheduled or started by hand. Scripts are written in the API\'s code; this page picks them, schedules them and runs them, and never takes code.',
+    how: [
+      'Check the Worker tile first. Jobs run in a separate worker process, not in the API; when it is offline a red banner says so and nothing scheduled runs until it is started again (pm2 start vokve-worker).',
+      'Then read the jobs list. A red row has failed the last time or more; the badge says how many times in a row. "History" shows each run, and opening a run shows what it returned, its error and its log.',
+      'Change a built-in job\'s schedule, time zone or settings with "Edit". "Reset to default" in the same dialog puts back what the code ships.',
+      'To run something on a new schedule, open Scripts, pick one and press "Schedule this". The preview under the schedule shows the next five runs before anything is saved.',
+      '"Run now" puts a run in the queue for the worker, shown as "queued" until the worker starts it. It does not move the next scheduled run, and the page refreshes itself while it waits and runs.',
+    ],
+    writes: [
+      'Pause or resume a job',
+      'Change a job\'s schedule, time zone and settings',
+      'Put a built-in job back to its default',
+      'Create and delete jobs of your own',
+      'Run a job or a script now',
+    ],
+    careful: [
+      'Scripts marked "moves money or data" expire coins, delete accounts or change config. Running, scheduling, editing or resuming one needs the extra "dangerous scripts" permission, and running one by hand asks you to type its key first.',
+      'A run that is still going or queued is never started a second time: "Run now" is refused, and a scheduled run that comes round meanwhile is skipped and counted.',
+      'If the API can\'t reach the job queue (Redis), "Run now" is refused and nothing is started; a warning above the tiles says so.',
+      'Built-in jobs cannot be deleted or renamed, only paused, rescheduled or reset. The jobs in one group (daily, hourly) run one after another in their order, so warnings go out before the expiry that follows them.',
+      'If the worker was down when a job was due, it runs once when the worker is back, not once for every run it missed.',
+      'Run history is kept for 30 days.',
+    ],
+  },
+  {
+    pattern: '/dashboard/jobs/:jobId',
+    group: 'System',
+    title: 'Scheduled job',
+    question: 'How has this job been running, and what does it do?',
+    what: 'One job: its script, schedule, settings and lock, and its last 50 runs, newest first.',
+    how: [
+      'Read the runs top down. Open one to see what it returned, its error and its log.',
+      'Pause, edit, reset or run it from the buttons at the top.',
+    ],
+    writes: ['Pause or resume it', 'Change its schedule and settings', 'Reset a built-in job', 'Delete a job made here', 'Run it now'],
+    careful: [
+      'Deleting a job keeps its runs in the history; the job itself cannot be brought back. Deleting one that moves money or data needs the "dangerous scripts" permission.',
+      'A job whose script is missing from the code never runs. Delete it, or deploy the code that has the script again.',
+    ],
+  },
+  {
+    pattern: '/dashboard/jobs/runs/:runId',
+    group: 'System',
+    title: 'Job run',
+    question: 'What did this run do, and why did it fail?',
+    what: 'One run of a script: who or what started it, the settings it ran with, what it returned, its error and the last 200 lines it logged.',
+    how: ['Read the error first, then the log from the bottom up. The page refreshes itself while the run is queued or running.'],
+    writes: [],
+    careful: [
+      '"Timed out" means the run was given up on after its time limit. The script is asked to stop, but work it had already done stays done.',
+      '"Queued" means it is waiting for the worker to pick it up. One still queued after 15 minutes is marked abandoned, with "No worker picked it up".',
+      '"Skipped" means the worker did not start this run because the job was already running. Nothing ran.',
+      '"Abandoned" means the worker running it stopped (a restart or a crash) before it finished, or no worker ever picked it up. What it got done before that is not undone.',
+    ],
+  },
 
   // ── Decide ──────────────────────────────────────────────────────────────
   {

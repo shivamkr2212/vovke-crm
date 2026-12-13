@@ -143,6 +143,12 @@ export const paths = {
     referralCards: `${ROOTS.DASHBOARD}/referral-cards`,
     /** Every other config key, section by section. */
     config: `${ROOTS.DASHBOARD}/config`,
+    /** What the server runs on a clock, the scripts it can run, and every run (spec: cron-jobs). */
+    jobs: {
+      root: `${ROOTS.DASHBOARD}/jobs`,
+      job: (jobId: string) => `${ROOTS.DASHBOARD}/jobs/${encodeURIComponent(jobId)}` as const,
+      run: (runId: string) => `${ROOTS.DASHBOARD}/jobs/runs/${encodeURIComponent(runId)}` as const,
+    },
     /** The support email and numbers, the address, and every public link (RULES P21). */
     contact: `${ROOTS.DASHBOARD}/contact`,
     /** The public website, page by page, its documents, and its contact form's messages (RULES P22). */
