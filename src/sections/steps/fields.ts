@@ -340,7 +340,7 @@ export const STEPS_CONFIG_GROUPS: ConfigGroup[] = [
     title: 'What the layers refuse',
     subtitle: 'The fraud ladder, in numbers',
     note:
-      'The ladder has to climb: a day is flagged before it is refused. An impossible day below the flagged one is refused on save. Every one of these is a product judgement that only weeks of real phones can settle.',
+      'A problem with a time in the day costs that time, not the day: a minute nobody could walk, steps no minute holds, a day with no evidence past its allowance — each is left out and the rest stands. Only an impossible day total refuses the whole day. The ladder has to climb: an impossible day below the flagged one is refused on save. Every one of these is a product judgement that only weeks of real phones can settle.',
     fields: [
       {
         path: 'activity.thresholds.maxDailySteps',
@@ -361,8 +361,8 @@ export const STEPS_CONFIG_GROUPS: ConfigGroup[] = [
       },
       {
         path: 'activity.thresholds.maxStepsPerMinute',
-        label: 'A minute above this rejects the day',
-        help: 'Elite running cadence is about 210 steps a minute, and nobody holds it for a whole minute.',
+        label: 'A minute above this is left out',
+        help: 'Elite running cadence is about 210 steps a minute, and nobody holds it for a whole minute. Only that minute is lost — the rest of the day stands.',
         kind: 'number',
         unit: 'steps/min',
         min: 60,
@@ -379,8 +379,8 @@ export const STEPS_CONFIG_GROUPS: ConfigGroup[] = [
       },
       {
         path: 'activity.thresholds.unaccountedShareHard',
-        label: '…and the share that refuses the day',
-        help: 'Empty until the shadow period says what honest phones really send: a hard reject here costs a member their streak.',
+        label: '…and the share past which those steps are left out',
+        help: 'Empty until the shadow period says what honest phones really send. Past it, the steps no minute holds are left out and the rest of the day stands.',
         kind: 'nullableDecimal',
         min: 0,
         max: 1,
@@ -395,17 +395,9 @@ export const STEPS_CONFIG_GROUPS: ConfigGroup[] = [
         step: 0.05,
       },
       {
-        path: 'activity.thresholds.suspectShareHard',
-        label: 'Share the phone’s own checks flagged that rejects the day',
-        kind: 'decimal',
-        min: 0,
-        max: 1,
-        step: 0.05,
-      },
-      {
         path: 'activity.thresholds.uncorroboratedSteps',
         label: 'Steps allowed with no evidence at all',
-        help: 'No minutes, no motion windows, no allowed source. Below this the day stands — a phone that could not sample a short walk is ordinary.',
+        help: 'No minutes, no motion windows, no allowed source. Such a day verifies this many steps and no more — a phone that could not sample a short walk is ordinary.',
         kind: 'number',
         unit: 'steps',
         min: 0,
@@ -478,8 +470,8 @@ export const STEPS_CONFIG_GROUPS: ConfigGroup[] = [
       },
       {
         path: 'activity.thresholds.motion.shakeHardShare',
-        label: 'Shaken share that rejects a whole day',
-        help: 'A shaken or still sample only costs the minutes around it, and a shaken one sends the day to Fraud review. The whole day goes only past this share…',
+        label: 'Shaken share that sends a day to Fraud review',
+        help: 'A shaken or still sample only costs the minutes around it — never the whole day. Past this share the day’s coins also wait for Fraud review (out of shadow mode)…',
         kind: 'decimal',
         min: 0.05,
         max: 1,
@@ -495,8 +487,8 @@ export const STEPS_CONFIG_GROUPS: ConfigGroup[] = [
       },
       {
         path: 'activity.thresholds.motion.shakeRepeatDays',
-        label: 'Or shaken on this many of the last 7 days',
-        help: 'Days a reviewer dismissed do not count.',
+        label: 'Marked as repeated shaking after this many of the last 7 days',
+        help: 'Only a note on the member’s record: it costs nothing beyond the shaken minutes. Days a reviewer dismissed do not count.',
         kind: 'number',
         unit: 'days',
         min: 1,
