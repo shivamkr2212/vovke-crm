@@ -126,6 +126,25 @@ export const sectionGuides: SectionGuide[] = [
     ],
   },
   {
+    pattern: '/dashboard/sign-outs',
+    group: 'Members',
+    title: 'Sign-outs',
+    question: 'Members say the app signed them out — why?',
+    what:
+      'Every time a phone stopped being signed in, with the reason (D-146). The server writes one the moment it turns a phone away — a refused refresh, the Sign out button, a password changed on another phone, a removed device, the device limit — and the phone reports what only it can see the next time somebody signs in on it: its Keychain or Keystore failing to read the saved sign-in, the sign-in gone, or a sign-out pressed with no connection. A fresh install of a phone whose old install never signed out is read as the app\'s data having been cleared or the app reinstalled.',
+    how: [
+      'Start on "Not their choice" — it leaves out the members who pressed Sign out themselves. The By reason list says what is behind most of them; press a reason to list only it.',
+      'A member\'s name opens their Sign-ins tab, where the same reasons sit above the sign-ins for that account alone.',
+      'Read the label beside the reason: red happened to them (the phone\'s storage, a lost or expired session, a cleared app), amber was ended for safety, blue was done on another phone or account, grey they chose.',
+    ],
+    writes: [],
+    careful: [
+      'Nothing before the log went live is in it. A phone that loses its sign-in and is never signed in again never reports it, so the phone-side reasons are a floor, not a count.',
+      '"Session unknown to the server" on many members at once means sessions went missing on the server — a database moved or restored without them — not on the phones.',
+      'Pressing Sign out with no connection reaches the server only later, from the next session on that phone.',
+    ],
+  },
+  {
     pattern: '/dashboard/activity',
     group: 'Members',
     title: 'Activity trail',
@@ -416,10 +435,11 @@ export const sectionGuides: SectionGuide[] = [
     title: 'Member → Sign-ins',
     question: 'Who has been signing in, from where?',
     what:
-      'Sign-ins and sessions for the account: when, from which install, and what became of each session. It is where account-sharing and "somebody else is in my account" are both answered.',
+      'Sign-ins and sessions for the account: when, from which install, and what became of each session. Above them, every sign-out with its reason (D-146): whether they pressed Sign out, something on another phone ended it, the server refused it, or the phone itself lost the saved sign-in. It is where "the app keeps signing me out", account-sharing and "somebody else is in my account" are all answered.',
     how: [
+      'Read the sign-outs first when a member says the app signed them out: the reason, the phone and the build are on each row.',
       'Look at the installs behind the sign-ins rather than the count: one account on five phones is the pattern worth noticing.',
-      'A session bound to a device that no longer matches is refused by the server, and that refusal is in this list.',
+      'A session bound to a device that no longer matches is refused by the server, and that refusal is in the sign-outs as "Different device id".',
     ],
     writes: [],
     careful: [

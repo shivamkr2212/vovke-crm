@@ -45,6 +45,8 @@ export const paths = {
     },
     /** The trail across every member: who opened which screen, and when. */
     activity: `${ROOTS.DASHBOARD}/activity`,
+    /** Who was signed out, and why (D-146). */
+    signOuts: `${ROOTS.DASHBOARD}/sign-outs`,
     /** The fleet's faults, worst first — the list of what to fix next. */
     diagnose: `${ROOTS.DASHBOARD}/diagnose`,
     /** Every knob the step pipeline has (RULES A1–A28). */

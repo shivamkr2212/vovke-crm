@@ -225,6 +225,39 @@ export interface LoginRow {
   appVersion: string | null;
 }
 
+// ─── GET /admin/users/:id/sign-outs · GET /admin/sign-outs (D-146) ─────────
+
+export interface SignOutRow {
+  id: string;
+  /** When the phone was signed out. */
+  at: string;
+  reason: string;
+  source: 'server' | 'app';
+  detail: string | null;
+  /** How the session began: password, otp, google, apple, facebook. */
+  method: string | null;
+  /** When it was signed in (last proved). */
+  sessionSince: string | null;
+  /** When the server ended it, where that was before the phone found out. */
+  endedAt: string | null;
+  deviceId: string | null;
+  platform: Platform | null;
+  model: string | null;
+  osVersion: string | null;
+  appVersion: string | null;
+  otaUpdate: string | null;
+}
+
+export interface FleetSignOutRow extends SignOutRow {
+  member: { id: string; name: string | null; email: string | null } | null;
+}
+
+export interface FleetSignOuts extends Paged<FleetSignOutRow> {
+  days: number;
+  since: string;
+  byReason: { reason: string; count: number; members: number; lastAt: string; chosen: boolean }[];
+}
+
 // ─── GET /admin/users/:id/activity ─────────────────────────────────────────
 
 export interface TrailRow {

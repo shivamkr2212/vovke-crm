@@ -63,6 +63,13 @@ export const navData: NavGroupData[] = [
         caption: 'Who opened which screen, and when',
       },
       {
+        title: 'Sign-outs',
+        path: paths.dashboard.signOuts,
+        permission: 'members.view',
+        icon: <Iconify icon="solar:logout-2-bold-duotone" />,
+        caption: 'Who was signed out, and why',
+      },
+      {
         title: 'Orders',
         path: paths.dashboard.orders,
         permission: 'orders.view',
