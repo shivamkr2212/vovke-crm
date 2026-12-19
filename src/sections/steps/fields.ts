@@ -85,7 +85,7 @@ export const STEPS_CONFIG_GROUPS: ConfigGroup[] = [
     title: 'Reporting, and the nudges that chase it',
     subtitle: 'How long a day stays sendable, and when the server asks for it',
     note:
-      'Steps are counted with the app closed but only leave the phone from the foreground, so the server asking is better than the member remembering. The silent push comes first; the member is only told after it has had time to fail — a reminder before the push would be refused on save.',
+      'Steps are counted with the app closed. From app 1.3 an Android phone also sends them with the app closed, as often as set here; for an iPhone, an older app or a phone gone quiet, the server asks. The silent push comes first; the member is only told after it has had time to fail — a reminder before the push would be refused on save.',
     fields: [
       {
         path: 'activity.maxAgeDays',
@@ -96,6 +96,39 @@ export const STEPS_CONFIG_GROUPS: ConfigGroup[] = [
         min: 1,
         max: 60,
         grave: true,
+      },
+      {
+        path: 'activity.tracker.stepsDueBroadcast.enabled',
+        label: 'Send steps with the app closed',
+        help: 'Android, app 1.3 and later. The counting service wakes the app when new steps are waiting. Off, a closed app sends only once at night or when the server asks. A phone takes a change the next time its app is opened.',
+        kind: 'boolean',
+      },
+      {
+        path: 'activity.tracker.stepsDueBroadcast.everySteps',
+        label: 'Send after this many new steps',
+        help: 'Lower loses less if the phone is lost or the app’s data is cleared, and costs more battery and more requests.',
+        kind: 'number',
+        unit: 'steps',
+        min: 100,
+        max: 20_000,
+      },
+      {
+        path: 'activity.tracker.stepsDueBroadcast.minGapMinutes',
+        label: 'But not more often than every',
+        help: 'Keeps a long walk from being sent every few minutes.',
+        kind: 'number',
+        unit: 'minutes',
+        min: 5,
+        max: 240,
+      },
+      {
+        path: 'activity.tracker.stepsDueBroadcast.everyMinutes',
+        label: 'Or send any new steps after',
+        help: 'For a short walk that never reaches the number above. Can run late while the phone sleeps.',
+        kind: 'number',
+        unit: 'minutes',
+        min: 10,
+        max: 1440,
       },
       { path: 'activity.syncNudge.enabled', label: 'Chase quiet installs at all', kind: 'boolean' },
       {
